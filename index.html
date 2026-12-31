@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#121c29" />
+    <link rel="stylesheet" href="/src/ui/opening.css" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <title>分布式多智能体运动规划</title>
+  </head>
+  <body>
+    <canvas id="world" aria-label="三维仿真视图"></canvas>
+    <div id="app"></div>
+    <div id="splash" role="status" aria-label="正在打开分布式多智能体运动规划">
+      <div class="intro-relief"></div>
+      <div class="intro-field" aria-hidden="true">
+        <svg
+          class="intro-paths"
+          viewBox="-800 -450 1600 900"
+          preserveAspectRatio="none"
+          fill="none"
+          stroke-width="1.4"
+        >
+          <path
+            stroke="#cbdff8"
+            d="M-866 270C-510 270 -465 -134 -235 -87 -105 -61 -102 2 0 0 173 -2 225 -196 396 -203 579 -210 685 -32 859 -47"
+          />
+          <path
+            stroke="#86c8ef"
+            d="M-850 -202C-605 -218 -498 64 -291 70 -139 74 -141 -4 0 0 188 5 281 190 448 189 613 188 675 44 864 84"
+          />
+          <path
+            stroke="#e3ceaf"
+            d="M-863 12C-591 12 -555 -63 -352 -46 -205 -34 -160 1 0 0 169 -1 249 -89 362 -66 566 -24 548 235 855 215"
+          />
+        </svg>
+        <i class="beacon first"></i><i class="beacon second"></i><i class="beacon third"></i>
+      </div>
+      <div class="intro-core">
+        <svg
+          class="intro-rose"
+          viewBox="-120 -120 240 240"
+          fill="none"
+          stroke="currentColor"
+          aria-hidden="true"
+        >
+          <circle r="79" stroke-opacity=".20" />
+          <circle r="91" stroke-dasharray="1 7.95" stroke-width="4.5" stroke-opacity=".47" />
+          <circle r="60" stroke-opacity=".31" stroke-dasharray="1 5" />
+          <g transform="rotate(0)">
+            <path d="M-33 -94A100 100 0 0133 -94" opacity=".55" />
+            <path d="M0 -87V-109" />
+          </g>
+          <g transform="rotate(90)">
+            <path d="M-33 -94A100 100 0 0133 -94" opacity=".55" />
+            <path d="M0 -87V-109" />
+          </g>
+          <g transform="rotate(180)">
+            <path d="M-33 -94A100 100 0 0133 -94" opacity=".55" />
+            <path d="M0 -87V-109" />
+          </g>
+          <g transform="rotate(270)">
+            <path d="M-33 -94A100 100 0 0133 -94" opacity=".55" />
+            <path d="M0 -87V-109" />
+          </g>
+        </svg>
+        <div class="intro-pulse"></div>
+        <img src="/mark.svg" alt="" />
+      </div>
+      <div class="intro-name">
+        <strong>分布式多智能体运动规划</strong><span lang="en">Distributed Multi-Agent Motion Planning</span>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

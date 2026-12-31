@@ -1,0 +1,451 @@
+\documentclass[10pt,a4paper]{ctexart}
+
+\usepackage[top=1.9cm,bottom=1.9cm,left=1.9cm,right=1.9cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+% ---- 配色方案 ----
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{teal}{HTML}{0F766E}
+\definecolor{amber}{HTML}{B45309}
+\definecolor{violet}{HTML}{6D28D9}
+\definecolor{crimson}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{475569}
+\definecolor{softblue}{HTML}{EFF6FF}
+\definecolor{softteal}{HTML}{F0FDFA}
+\definecolor{softamber}{HTML}{FFFBEB}
+\definecolor{softviolet}{HTML}{F5F3FF}
+\definecolor{softred}{HTML}{FEF2F2}
+\definecolor{softgray}{HTML}{F8FAFC}
+\definecolor{bordergray}{HTML}{CBD5E1}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  urlcolor=teal,
+  citecolor=navy,
+  pdftitle={分布式多智能体运动规划模拟软件},
+  pdfauthor={朱华天}
+}
+
+% ---- 页眉页脚 ----
+\pagestyle{fancy}
+\setlength{\headheight}{19pt}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{slate} 分布式多智能体运动规划模拟软件（v1.6.0）}
+\fancyhead[R]{\footnotesize\color{slate} 技术说明文档}
+\fancyfoot[C]{\footnotesize\color{slate} 第 \thepage\ 页}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{bordergray}\leaders\hrule height \headrulewidth\hfill}}
+
+% ---- 节标题样式 ----
+\ctexset{
+  section = {
+    format = \large\bfseries\color{navy},
+    beforeskip = 10pt,
+    afterskip = 4pt,
+  },
+  subsection = {
+    format = \normalsize\bfseries\color{teal},
+    beforeskip = 7pt,
+    afterskip = 3pt,
+  }
+}
+
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{2em}
+\setlist[itemize]{leftmargin=1.6em,itemsep=1pt,topsep=2pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=1pt,topsep=2pt,parsep=0pt}
+\captionsetup{font=footnotesize,labelfont={bf,color=navy},skip=4pt}
+\captionsetup[sub]{font=scriptsize,skip=2pt}
+
+\begin{document}
+
+% ---- 标题区 ----
+\begin{center}
+  {\LARGE\bfseries\color{navy} 分布式多智能体运动规划模拟软件}\\[6pt]
+  {\normalsize 朱华天}\\[3pt]
+  {\small\color{slate} 2026年12月31日}\\[3pt]
+  {\small\color{navy}\textbf{GitHub 仓库：}\href{https://github.com/ZHT1235456/distributed-motion-studio}{\texttt{https://github.com/ZHT1235456/distributed-motion-studio}}}
+\end{center}
+\vspace{2pt}
+
+% ---- 摘要框 ----
+\noindent
+\begin{tikzpicture}
+  \node[fill=softblue, draw=navy!30, line width=0.6pt, rounded corners=3pt,
+        text width=\dimexpr\textwidth-18pt\relax, inner sep=8pt, align=justify] (abs) {%
+    \small\textbf{\color{navy} 摘要：}本文介绍面向有限感知与通信约束的\textbf{分布式多智能体运动规划模拟软件}（v1.6.0，Windows x64 桌面应用）的设计目标、理论原理、核心算法与实证验证结果。软件基于 Three.js、TypeScript、Vite 与 Tauri 2 构建，面向\textbf{乡村公路（非完整无人车）}、\textbf{近海礁群（三自由度无人船）}与\textbf{丛林穿梭（三维四旋翼无人机）}三类典型场景，实现 4 至 20 个智能体从静止同时起步、局部事件触发组队、多跳状态交换与确认、以及分批安全通行的三维实时仿真。在理论层面，项目结合二阶/三阶高阶控制障碍函数（HOCBF）与离散时间屏障核验（DCBF）、制动期稳定通信子图构造、相对时差等价加速以及多轮局部计划安全拼接判据，确保任意局部协商期间始终存在组外成员自主行进。在 306 组内置配置（3,672 个智能体实例）的离线与整数复核中，所有成员均安全抵达目标，覆盖 25,380,309 个成员对时间段且未出现负的最高阶屏障下界，同步直线插值最小外缘净距超过 0.443\,m。
+  };
+  \fill[navy] (abs.north west) rectangle ([xshift=3pt]abs.south west);
+\end{tikzpicture}
+
+\section{研究背景与软件概述}
+
+在多智能体协同运动规划中，集中式规划器虽可依据联合初态统一编排轨迹，但在感知与通信距离受限的真实场景下，智能体出发时往往无法预知沿途的相遇对象，且在一次局部冲突化解后无需长期维持全队通信。本项目的前期理论工作通过两个构造性反例揭示了有限局部信息与分布式独立计算的内在边界：
+\begin{itemize}
+  \item \textbf{反例一（局部信息与相遇前避碰）：}当感知/通信半径有限且加速度受限时，即使集中式规划器对两种允许初态均可在 20\,s 内安全完成任务，任意仅依赖局部因果信息的确定性策略仍可能在感知到对手前便丧失安全续解。
+  \item \textbf{反例二（分布式独立计算复杂度）：}即便全队已知联合初态，若各成员独立求解自身最优终点而不共享计算结果，整体所需的二元逻辑门数量仍会由集中式的 $N-1$ 增至 $N(N-1)$。
+\end{itemize}
+
+上述结论表明，分布式运动规划的关键不在于追求“无信息条件下的全局最优”，而在于明确通信半径、制动能力与局部协商范围之间的定量关系：\textbf{所有成员从静止同时起步，无冲突时各自独立沿路径运动；仅在有限通信半径内检测到潜在冲突或屏障预警时，与制动期间可保持连通的邻近成员组成临时组，经停车协商与多跳确认后分批通行，同时确保组外成员继续自主运动。}
+
+为将这一理论体系转化为直观、可复核的交互式实验平台，我们开发了\textbf{分布式多智能体运动规划模拟软件}。软件所有模型、PBR 材质、字体与规划内核均本地打包，双击即可离线运行，无需额外启动服务器。图~\ref{fig:splash-settings} 展示了软件的开屏动画首帧与核心参数配置面板。
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth,height=4.6cm,keepaspectratio]{images/00-splash.jpg}
+    \caption{软件开屏界面与多智能体轨迹徽标}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth,height=4.6cm,keepaspectratio]{images/10-settings.jpg}
+    \caption{仿真设置面板（场景、交会方式、数量 4--20 与通信半径）}
+  \end{subfigure}
+  \caption{软件启动界面与在线参数配置：支持连续交会/单点交汇切换、14/18/22\,m 通信半径与 0.5$\times$--4$\times$ 仿真速率。}
+  \label{fig:splash-settings}
+\end{figure}
+
+\section{三大三维仿真场景与分平台动力学模型}
+
+软件内置三类程序化建模的三维场景与同型载具编组，每类场景均支持\textbf{连续交会}（01 号依次经过三处交会区，其余成员从支路或外围切入）与\textbf{单点交汇}（各成员从不同距离同时驶入核心冲突区）两种任务模式，如图~\ref{fig:three-scenes} 所示。
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.325\textwidth}
+    \includegraphics[width=\textwidth]{images/01-rural-road.jpg}
+    \caption{乡村公路（非完整无人车）}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.325\textwidth}
+    \includegraphics[width=\textwidth]{images/02-offshore-reef.jpg}
+    \caption{近海礁群（三自由度无人船）}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.325\textwidth}
+    \includegraphics[width=\textwidth]{images/03-forest-flight.jpg}
+    \caption{丛林穿梭（三维四旋翼）}
+  \end{subfigure}
+  \caption{三大三维实时仿真场景：默认 6 智能体、18\,m 通信半径下的连续交会，白色圆标指示预测冲突点与临时组状态。}
+  \label{fig:three-scenes}
+\end{figure}
+
+各成员首先在已知静态地图中独立构造膨胀障碍避让路径，并由五次均匀 B 样条生成光滑空间参考曲线 $\gamma_i:[0,L_i]\to\mathcal{F}_i$，以弧长进度 $s_i$ 及其时间导数 $w_i=\dot{s}_i$ 描述沿线运动。三类平台的实体动力学与软件控制上限如表~\ref{tab:platforms} 所示，载具近景与左下角实时动力学仪表如图~\ref{fig:three-vehicles} 所示：
+\begin{itemize}
+  \item \textbf{无人车（乡村公路）：}只前进的非完整运动模型，速度方向与车头一致；由速度模长导数与切线转角导数直接映射纵向加速度与航向角速度，路口进场限速综合考虑通信距离与制动距离。
+  \item \textbf{无人船（近海礁群）：}纵荡、横荡、艏摇三自由度模型，内部以不超过 0.025\,s 的子步长积分艏向、被动横荡与世界位置并反算纵向推力与艏摇力矩；制动时三项速度同步归零，停车位姿包含实际侧移，再出发时保留真实位置与艏向并在末段迭代修正到达误差。
+  \item \textbf{四旋翼无人机（丛林穿梭）：}三维位置、速度与比推力向量模型（重力加速度 $g=9.81\,\mathrm{m/s^2}$，$Y$ 轴向上）；起停与换组采用连续加速度的分段恒加加速度（jerk）曲线，推力向量显式包含路径曲率法向分量，机身纵轴与比推力轴实时对齐。
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \caption{三类无人平台的几何包络、运动规划参数与软件动力学控制上限}
+  \label{tab:platforms}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{l c c c c X}
+    \toprule
+    \textbf{平台类型} & \textbf{包络半径} & \textbf{速度上限} & \textbf{预测时域} & \textbf{免检中心距} & \textbf{软件动力学控制量与状态上限} \\
+    \midrule
+    无人车（UGV） & 2.12\,m（圆盘） & 3.70\,m/s & 4.30\,s & 6.01\,m & 纵向加速度 $|\dot{v}|\le 2.30\,\mathrm{m/s^2}$，航向角速度 $|\omega|\le 1.20\,\mathrm{rad/s}$ \\
+    无人船（USV） & 2.14\,m（圆盘） & 3.60\,m/s & 4.50\,s & 6.21\,m & 对地速率 $\le 4.00\,\mathrm{m/s}$，横荡 $\le 1.60\,\mathrm{m/s}$，艏摇 $\le 1.50\,\mathrm{rad/s}$，归一化推力/力矩 $\le 3.50\,\mathrm{m/s^2}$ / $7.00\,\mathrm{rad/s^2}$ \\
+    四旋翼（UAV） & 1.12\,m（球体） & 3.10\,m/s & 3.80\,s & 4.58\,m & 比推力 $\le 12.30\,\mathrm{m/s^2}$，倾角 $\le 16^\circ$，比推力变化率 $\le 5.00\,\mathrm{m/s^3}$，推力轴转速 $\le 0.65\,\mathrm{rad/s}$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.325\textwidth}
+    \includegraphics[width=\textwidth]{images/06-ugv-closeup.jpg}
+    \caption{无人车近景（二阶 HOCBF）}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.325\textwidth}
+    \includegraphics[width=\textwidth]{images/07-usv-closeup.jpg}
+    \caption{无人船近景（三自由度与尾浪）}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.325\textwidth}
+    \includegraphics[width=\textwidth]{images/08-uav-closeup.jpg}
+    \caption{四旋翼近景（三阶 HOCBF 与推力轴）}
+  \end{subfigure}
+  \caption{三类程序化建模载具近景及实时仪表：左下角同步显示对地速度、直连邻居数、任务记忆、动力学状态与上步屏障余量。}
+  \label{fig:three-vehicles}
+\end{figure}
+
+\section{核心技术原理与分布式重规划闭环}
+
+\subsection{有限半径通信图、任务记忆与制动期稳定临时组}
+
+设智能体集合为 $\mathcal{I}=\{1,\dots,N\}$，物理仿真步长为 $h=0.05\,\mathrm{s}$，$t_k=kh$。各成员感知与通信半径同取 $R\in\{14,18,22\}\,\mathrm{m}$。在步初构建半径通信图 $G_k=(\mathcal{I},E_k)$，其中 $\{i,j\}\in E_k \iff \|p_i(t_k)-p_j(t_k)\|\le R$。已抵达终点的成员仍占据空间并可转发消息。任务记忆集合按连通分量单调累积：
+\begin{equation}
+  M_i(-1)=\{i\},\qquad M_i(k)=\bigcup_{j\in C_i(k)} M_j(k-1),
+\end{equation}
+其中 $C_i(k)$ 为 $G_k$ 中含 $i$ 的连通分量。成员断联后保留历史已知任务编号，但旧编号不能替代对手的新运动计划。
+
+每隔 $\Delta=0.10\,\mathrm{s}$（即每两个物理步），规划器在各连通分量的活动子集 $A$ 内执行三类触发评估：\textbf{近期几何冲突预测}（$\min_{\ell}\|\hat{p}_i(t+\ell\Delta)-\hat{p}_j(t+\ell\Delta)\|<2r+0.29\,\mathrm{m}$）、\textbf{逼近协商区的临时接入}以及\textbf{短时屏障预警}。当触发发生于 $t_0$ 时，先假定成员按制动轨迹 $s_i^{\mathrm{b}}(\tau)$ 减速至停稳，仅保留从触发步到最迟停稳步持续存在的通信边：
+\begin{equation}
+  E^\ast = E_k[A] \cap \bigcap_{q=1}^{K} E^{\mathrm{b}}(qh)[A],\qquad K=\left\lceil \frac{\max_{i\in A} v_i^0}{ah} \right\rceil.
+\end{equation}
+$(A,E^\ast)$ 中至少含两个成员的连通分量定义为\textbf{候选临时组} $B$。由线性插值的凸性可直接证明（命题 1）：在制动与静止协商期间，组内始终存在一棵由同一批直连边组成的生成树，从而保证多跳通信不中断。值得注意的是，空间距离较近但背向行驶的邻居可能在停稳前失联而不入组，距离稍远但相向而行的成员则可能全程保持连通并入组。
+
+\subsection{高阶控制障碍函数（HOCBF）与离散时间屏障核验（DCBF）}
+
+为在真实动力学曲线与离散采样步上同时保证体间安全，软件对车/船采用\textbf{二阶 HOCBF}，对四旋翼采用\textbf{三阶 HOCBF}，并结合\textbf{离散时间控制障碍函数（DCBF）}对端点进行显式复核。给定一个物理步 $[t_k, t_{k+1}]$（时长 $h=0.05\,\mathrm{s}$），固定步初单位中心连线方向 $n=(p_i(t_k)-p_j(t_k))/\|p_i(t_k)-p_j(t_k)\|$，定义有向分离余量：
+\begin{equation}
+  b(t) = n^\top\bigl(p_i(t)-p_j(t)\bigr) - D_{ij}, \qquad D_{ij}=r_i+r_j+0.05\,\mathrm{m}.
+\end{equation}
+当入口条件与整步高阶导数下界均非负时，逐级积分可得一阶衰减约束 $\dot{b}(t)+\lambda b(t)\ge 0$（增益 $\lambda=12\,\mathrm{s}^{-1}$），进而推导出 $\frac{\mathrm{d}}{\mathrm{d}t}(e^{\lambda t}b(t))\ge 0$。在物理步长 $h=0.05\,\mathrm{s}$ 上积分即得本软件中的 DCBF 端点条件：
+\begin{equation}
+  b_{\mathrm{end}} \ge q\, b_{\mathrm{start}}, \qquad q = e^{-\lambda h} = e^{-12\times 0.05} \approx 0.548812.
+\end{equation}
+代码显式计算归一化离散余量 $(b_{\mathrm{end}}-q\,b_{\mathrm{start}})/(1-q)$，并与入口余量、最高阶下界（按 $\lambda$ 归一化为米）共同取最小值，要求不低于 $10^{-7}\,\mathrm{m}$。由于固定方向 $n$ 下同步直线插值的投影是仿射函数，两端非负即覆盖整条显示线段；真实曲线的步内安全则由整步导数界提供保证。此外，基于整步最大运动位移上界，车、船、无人机可免检的步初中心距阈值分别为 6.01\,m、6.21\,m 与 4.58\,m，均远小于最小通信半径 14\,m。
+
+\subsection{1.6.0 分布式局部重规划与安全交接彩色流程图}
+
+1.6.0 版本在原有判据基础上，进一步引入\textbf{两步续行前瞻 + 联合制动检查}、\textbf{逐跳停车通知延迟}、\textbf{制动/协商中动态接替}、\textbf{停稳后逐跳状态交换与全组确认}以及\textbf{放行前二次停车能力复核}。图~\ref{fig:flowchart} 完整绘制了该分布式闭环规划与安全交接流程。
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    font=\footnotesize,
+    node distance=5.2mm and 9mm,
+    box/.style={rectangle, rounded corners=3.5pt, draw=#1!75!black, fill=#1!10,
+      line width=0.8pt, align=center, minimum height=7.5mm, text width=5.6cm, inner sep=4pt},
+    sidebox/.style={rectangle, rounded corners=3.5pt, draw=#1!75!black, fill=#1!10,
+      line width=0.8pt, align=center, minimum height=7.5mm, text width=3.5cm, inner sep=4pt},
+    decision/.style={diamond, aspect=2.6, draw=#1!80!black, fill=#1!12,
+      line width=0.8pt, align=center, inner sep=1.8pt, text width=3.1cm},
+    arr/.style={-{Stealth[length=2.4mm,width=1.7mm]}, line width=0.85pt, draw=slate!85!black},
+    yesarr/.style={-{Stealth[length=2.4mm,width=1.7mm]}, line width=0.9pt, draw=amber!85!black},
+    noarr/.style={-{Stealth[length=2.4mm,width=1.7mm]}, line width=0.9pt, draw=teal!85!black},
+    rearr/.style={-{Stealth[length=2.4mm,width=1.7mm]}, line width=0.9pt, draw=crimson!85!black, dashed},
+    lbl/.style={font=\scriptsize\bfseries, fill=white, inner sep=1.8pt}
+  ]
+
+  % ---- 主干节点（中轴 x=0）----
+  \node[box=navy] (init) {\textbf{1. 独立选路与静止起步}\\膨胀障碍可见图 + 五次 B 样条；全队 $t=0$ 同步加速};
+
+  \node[box=navy, below=of init] (step) {\textbf{2. 同步物理推进（$h=0.05\,\mathrm{s}$）}\\更新实体动力学状态、半径通信图 $G_k$ 与任务记忆 $M_i(k)$};
+
+  \node[box=navy, below=of step] (eval) {\textbf{3. 决策周期评估（$\Delta=0.10\,\mathrm{s}$）}\\冲突预测 / 逼近协商区接入 / 屏障预警 + 两步续行联合制动前瞻};
+
+  \node[decision=amber, below=7mm of eval] (trig) {触发局部重规划\\或续行核验失败？};
+
+  \node[box=amber, below=10mm of trig] (group) {\textbf{4. 临时组构建与逐跳停车通知}\\提取制动稳定子图 $E^\ast$ 得临时组 $B$；每跳 $0.05\,\mathrm{s}$ 转发（未达前沿用旧指令）};
+
+  \node[box=amber, below=of group] (brake) {\textbf{5. 联合制动求解与多档强度筛选}\\保留完整状态；按多档减速度 + 未感知对保守界 + HOCBF 核验制动段};
+
+  \node[decision=crimson, below=7mm of brake] (join) {制动或协商中\\新成员接入重组？};
+
+  \node[box=violet, below=10mm of join] (exch) {\textbf{6. 全组停稳与逐跳静止状态交换}\\全部成员静止后逐跳汇总真实停稳位姿与航向（至多 6 跳）};
+
+  \node[box=violet, below=of exch] (sched) {\textbf{7. 放行时序重算与二次停车复核}\\相对时差跨步/区间剪枝搜索 $\delta_i$ + HOCBF 核验 + 后续决策点再停车复核};
+
+  \node[box=teal, below=of sched] (conf) {\textbf{8. 逐跳全组确认与分批安全放行}\\确认完成且到达 $t_{\mathrm{c}}+\delta_i$ 后分批起步，加速完毕恢复自主运动};
+
+  % ---- 右侧分支：未触发重规划 ----
+  \node[sidebox=teal, right=14mm of trig] (keep) {\textbf{继续当前计划}\\无冲突或备用续行安全\\进入本步直连屏障把关};
+
+  \node[sidebox=navy, below=14mm of keep] (guard) {\textbf{执行步安全把关}\\直连对 HOCBF/DCBF 核验\\（失败则回滚上次可信态）};
+
+  % ---- 左侧分支：动态接替 ----
+  \node[sidebox=crimson, left=14mm of brake] (takeover) {\textbf{计划接替（已重组）}\\丢弃未确认旧排程\\保留完整运动状态并入新组};
+
+  % ---- 背景分区框（顶部留足标题空间，避免任何遮挡）----
+  \begin{scope}[on background layer]
+    \coordinate (p1top) at ([yshift=4.5mm]init.north);
+    \node[fit=(p1top)(init)(step)(eval), fill=softblue, draw=navy!30, rounded corners=5pt, inner sep=5pt] (bg1) {};
+    \node[font=\scriptsize\bfseries, text=navy, anchor=north west] at ([xshift=4pt,yshift=-1.5pt]bg1.north west) {阶段一：感知与触发决策层};
+
+    \coordinate (p2top) at ([yshift=4.5mm]group.north);
+    \node[fit=(p2top)(group)(brake), fill=softamber, draw=amber!35, rounded corners=5pt, inner sep=5pt] (bg2) {};
+    \node[font=\scriptsize\bfseries, text=amber, anchor=north west] at ([xshift=4pt,yshift=-1.5pt]bg2.north west) {阶段二：联合制动层};
+
+    \coordinate (p3top) at ([yshift=4.5mm]exch.north);
+    \node[fit=(p3top)(exch)(sched)(conf), fill=softviolet, draw=violet!30, rounded corners=5pt, inner sep=5pt] (bg3) {};
+    \node[font=\scriptsize\bfseries, text=violet, anchor=north west] at ([xshift=4pt,yshift=-1.5pt]bg3.north west) {阶段三：协商放行层};
+  \end{scope}
+
+  % ---- 主干连线 ----
+  \draw[arr] (init) -- (step);
+  \draw[arr] (step) -- (eval);
+  \draw[arr] (eval) -- (trig);
+  \draw[yesarr] (trig.south) -- node[lbl, text=amber, pos=0.35, right=3pt] {是（冲突/预警）} (group.north);
+  \draw[arr] (group) -- (brake);
+  \draw[arr] (brake) -- (join);
+  \draw[noarr] (join.south) -- node[lbl, text=teal, pos=0.35, right=3pt] {否（平稳停稳）} (exch.north);
+  \draw[arr] (exch) -- (sched);
+  \draw[arr] (sched) -- (conf);
+
+  % ---- 右侧未触发回路（无交叉）----
+  \draw[noarr] (trig.east) -- node[lbl, text=teal, above=2pt] {否} (keep.west);
+  \draw[arr] (keep.south) -- (guard.north);
+  \draw[arr] (guard.east) -- ++(5mm,0) |- (step.east);
+
+  % ---- 底部放行完成回到右侧安全把关（无交叉）----
+  \draw[arr] (conf.east) -| (guard.south);
+
+  % ---- 左侧动态接替反馈回路（无交叉）----
+  \draw[rearr] (join.west) -| node[lbl, text=crimson, pos=0.25, above=2pt] {是（新成员接入）} (takeover.south);
+  \draw[rearr] (takeover.north) |- (group.west);
+
+  \end{tikzpicture}
+  \caption{分布式多智能体运动规划（v1.6.0）彩色系统流程图：涵盖感知与触发、临时组联合制动、动态计划接替、多跳状态交换确认与每步 HOCBF/DCBF 安全把关闭环。}
+  \label{fig:flowchart}
+\end{figure}
+
+\section{组内放行时序、等价加速与多轮安全拼接}
+
+\subsection{停稳重算与组内放行净距下界}
+
+设临时组 $B$ 含 $m=|B|$ 个成员。全组在 $t_{\mathrm{s}}$ 时刻全部静止后，预留协商与多跳确认时长 $1.45+0.12m\,\mathrm{s}$，得到最早允许放行时刻 $t_{\mathrm{c}}=t_{\mathrm{s}}+(1.45+0.12m)\,\mathrm{s}$。在无丢包、每跳 0.05\,s 且组内稳定连通的设定下，首个物理步对齐及两轮全组逐跳传递（状态汇总与确认）总耗时严格小于该预留值。
+
+从各自真实停稳点出发，成员 $i$ 沿剩余路径生成基础起停轨迹 $y_i(\xi)$（耗时 $P_i$），其额外等待时间 $\delta_i$ 在离散网格 $\mathcal{D}=\{0,0.2,\dots,64.0\}\,\mathrm{s}$ 中选取，以最小化局部完工时间与累计等待的加权代价：
+\begin{equation}
+  \min_{\delta\in\mathcal{D}^m}\; J_B(\delta) = \max_{i\in B}(P_i+\delta_i) + 0.03\sum_{i\in B}\delta_i,
+  \quad\text{s.t.}\quad \|y_i(\ell\Delta-\delta_i)-y_j(\ell\Delta-\delta_j)\|\ge d_{\mathrm{chk}},
+\end{equation}
+其中几何预筛阈值 $d_{\mathrm{chk}}=2r+V\Delta+\eta$（$\eta=0.13\,\mathrm{m}$），必要时进一步调用整步投影下界与后续决策点二次停车能力复核。由 $V$-Lipschitz 连续性与中点三角不等式可证（命题 2）：连续运动中的中心距下界为 $2r+\eta$，相邻物理快照线性插值的中心距下界为 $d_{\mathrm{lin}}=\sqrt{\max\{0,(2r+\eta)^2-V^2h^2\}}>2r$。
+
+\subsection{相对时差等价加速与多轮计划安全拼接}
+
+在优先次序枚举与回溯（单次至多展开 4,096 个节点）中，直接逐点检查会带来大量重复计算。项目引入两项\textbf{严格保持原搜索结果不变}（推论 1）的等价加速技术：
+\begin{enumerate}
+  \item \textbf{速度上界安全跨步（命题 3）：}若当前检查时刻中心距 $D(t)\ge c$，则可直接跳过 $q=\max\{1,\lfloor (D(t)-c)/(2V\Delta)\rfloor\}$ 个采样点，保证不漏检首个冲突样本。
+  \item \textbf{不可行相对时差区间排除（命题 4）：}将绝对等待组合 $(\delta_i,\delta_j)$ 归约为 641 种相对时差 $b=n_i-n_j$；一旦在样本 $k$ 处违背净距约束，即可沿两侧连续标记整个不可行时差区间 $[b-q,b+p]$，后续优先次序直接跳过。
+\end{enumerate}
+在全部 306 组任务的配对基准测试中，上述等价加速使在线位置查询次数由 53,722,546 次降至 10,732,387 次（降幅 \textbf{80.02\%}），给定路径后的整批在线求解耗时中位数由 7,785.89\,ms 降至 1,761.38\,ms（降幅 \textbf{77.38\%}），且 304,714 个物理快照与 1,095 条组队记录逐项一致。
+
+进一步地，针对多轮交会与跨组接近问题，\textbf{定理 1（多轮局部计划的安全拼接）}将任意物理步 $I_k=[t_k,t_{k+1}]$ 上的全部无序成员对划分为三类：（i）步末未直连对，当 $R\ge r_i+r_j+(V_i+V_j)h$ 时由式 $\|p_i(t)-p_j(t)\|>R-(V_i+V_j)h\ge r_i+r_j$ 自动排除（占 88.22\%）；（ii）同轮放行计划覆盖对，由命题 2 保证（占 7.34\%）；（iii）制动、跨组接近与计划交接对，由步内 HOCBF/DCBF 与几何净距核验把关（占 4.44\%）。图~\ref{fig:v160-mechanisms} 展示了 1.6.0 软件中四类核心机制的实时运行画面与交互记录面板。
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/23-hocbf-3rd-order.png}
+    \caption{丛林单点交汇：三阶 HOCBF 屏障核验与放行时差筛选（筛除 2/62）}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/24-braking-join.png}
+    \caption{20 车单点交汇：第 1 轮制动中新成员接入触发计划接替（已重组）}
+  \end{subfigure}\\[4pt]
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/25-six-hop-confirm.png}
+    \caption{14 车 14\,m 半径：6 跳状态交换（0.30\,s）与全组确认后分批通行}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/26-stop-check.png}
+    \caption{20 架无人机：放行前二次停车能力复核（停车复核筛除 4 组时差）}
+  \end{subfigure}
+  \caption{1.6.0 版本核心安全交接机制可视化：交互记录面板（按 \texttt{G} 打开）完整展示组队拓扑圆图、跳数耗时、重算/确认时刻、HOCBF 最小余量与放行批次。}
+  \label{fig:v160-mechanisms}
+\end{figure}
+
+\section{实验验证、大规模编组与软件架构}
+
+\subsection{306 组内置配置全量数值验证与大整数复核}
+
+软件配套自动化回归与数值审计套件，对 3 类场景 $\times$ 2 种交会方式 $\times$ 17 档编组规模（4 至 20）$\times$ 3 档通信半径（14、18、22\,m）共计 \textbf{306 组配置、3,672 个智能体实例}执行全量核验。默认配置（连续交会、6 智能体、18\,m 半径）的典型指标如表~\ref{tab:default-results} 所示，1.6.0 全量验证汇总如表~\ref{tab:v160-summary} 所示。
+
+\begin{table}[H]
+  \centering
+  \caption{默认配置（连续交会、6 智能体、18\,m 半径）的仿真指标}
+  \label{tab:default-results}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{l c c c c}
+    \toprule
+    \textbf{仿真场景} & \textbf{全部抵达时刻} & \textbf{同时协商峰值人数} & \textbf{最小个体包络间隙} & \textbf{01 号独立交会轮次} \\
+    \midrule
+    乡村公路（无人车） & 38.45\,s & 2 / 6 & 0.860\,m & 3 轮（西/中/东路口） \\
+    近海礁群（无人船） & 40.70\,s & 4 / 6 & 0.637\,m & 3 轮（西/中/东航道） \\
+    丛林穿梭（四旋翼） & 39.75\,s & 3 / 6 & 0.488\,m & 3 轮（西/中/东林区） \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{v1.6.0 全量 306 组内置配置的数值审计与 36 位大整数独立复核结果}
+  \label{tab:v160-summary}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabularx}{\textwidth}{l r X}
+    \toprule
+    \textbf{核验指标} & \textbf{统计数值} & \textbf{含义与安全结论} \\
+    \midrule
+    配置总数 / 智能体实例总数 & 306 / 3,672 & 全部实例在首个 0.05\,s 步内同步静止起步并安全抵达目标 \\
+    总组队次数 / 完成协商轮次 & 1,128 / 1,056 & 72 次在全组停稳前由新成员平滑接替，31 次由提前接入触发 \\
+    多跳交换轮次 / 最大跳数 & 719 / 6 跳 & 68.1\% 的协商依赖多跳转发，最长 6 跳在 0.30\,s 内收齐状态 \\
+    局部参与约束 $|Q(t)|<N$ & 100\% 通过 & 任意制动与协商区间内均至少存在一名组外成员自主行进 \\
+    大整数独立复核区间数 & 25,380,309 & 使用 36 位二进制小数与大整数逐对逐段检验，零负高阶下界 \\
+    最小归一化屏障余量 & $>0.0197$\,m & 覆盖入口条件、二/三阶 HOCBF 下界与 DCBF 离散余量 \\
+    同步直线插值最小外缘净距 & $>0.443$\,m & 所有成员对在相邻物理快照连线上均保持严格正净距 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+当编组规模扩大至上限 20 个智能体时，系统能够在不同空间区域并行形成多个互不干扰的临时协商组，同时保持大量组外成员自主运行。图~\ref{fig:20-agents} 展示了三类场景在 20 智能体满编模式下的实时三维运行画面。
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.325\textwidth}
+    \includegraphics[width=\textwidth]{images/15-20-ugv.jpg}
+    \caption{20 辆无人车 · 乡村公路}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.325\textwidth}
+    \includegraphics[width=\textwidth]{images/16-20-usv.jpg}
+    \caption{20 艘无人船 · 多组并行协商}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.325\textwidth}
+    \includegraphics[width=\textwidth]{images/17-20-uav.jpg}
+    \caption{20 架四旋翼 · 丛林穿梭}
+  \end{subfigure}
+  \caption{20 智能体大规模编组仿真：在近海礁群 20 艘船场景中，可观察到 3 个临时组（共 8 艘船）同时协商而其余船只自主航行。}
+  \label{fig:20-agents}
+\end{figure}
+
+\subsection{软件工程架构与人机交互设计}
+
+软件采用“WebGL 渲染与规划内核前端 + Tauri 2 轻量化原生桌面壳”的混合架构，核心代码按\textbf{仿真规划层}、\textbf{三维世界渲染层}与\textbf{交互面板层}解耦组织，如表~\ref{tab:arch} 所示。
+
+\begin{table}[H]
+  \centering
+  \caption{软件核心模块目录与职责划分}
+  \label{tab:arch}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabularx}{\textwidth}{l l X}
+    \toprule
+    \textbf{层次} & \textbf{主要源文件} & \textbf{核心职责} \\
+    \midrule
+    场景与路径 & \texttt{scenes.ts}, \texttt{encounters.ts}, \texttt{routes.ts} & 障碍几何、连续交会/单点交汇任务、可见图选路与 B 样条平滑 \\
+    动力学内核 & \texttt{curve.ts}, \texttt{profiles.ts}, \texttt{body.ts}, \texttt{marine.ts}, \texttt{motion.ts} & 车/船/四旋翼逆动力学与积分、停稳重算及完整状态接续 \\
+    屏障与重规划 & \texttt{barrier.ts}, \texttt{radio.ts}, \texttt{stops.ts}, \texttt{planner.ts}, \texttt{timing.ts} & 二/三阶 HOCBF、DCBF、多跳广播、联合制动与相对时差加速 \\
+    三维渲染 & \texttt{agents.ts}, \texttt{rural.ts}, \texttt{ocean.ts}, \texttt{forest.ts}, \texttt{stage.ts} & 程序化载具与环境建模、PBR 贴图、水面倒影、近景枝叶淡出 \\
+    交互与可视化 & \texttt{dynamics.ts}, \texttt{radar.ts}, \texttt{records.ts}, \texttt{contact.ts} & 动力学仪表、可拖曳北向小地图、组队拓扑图与冲突标注 \\
+    原生打包 & \texttt{src-tauri/}, \texttt{scripts/distribute.mjs} & Windows x64 桌面窗口、WebView2 封装与 NSIS 中文安装包 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+在交互体验上，软件支持静置 2.8\,s 后界面自动淡出以突出三维场景（按 \texttt{H} 锁定纯场景），右下角提供始终上北下南且可拖曳外圈调整相机方位的小地图，并支持丰富的快捷操作：\texttt{1/2/3} 切换场景，\texttt{S/G/L} 分别打开仿真设置、交互记录与显示图层，\texttt{F/V} 切换跟随与俯视视角，\texttt{[ / ]} 轮换选中个体，\texttt{Space/R} 控制暂停与重启。
+
+\section{总结与适用边界}
+
+本文系统介绍了《分布式多智能体运动规划模拟软件》（v1.6.0）的研究动机、分平台动力学模型、基于 HOCBF/DCBF 与稳定通信子图的局部重规划闭环、相对时差等价加速算法以及 306 组全量验证结果。软件以高帧率三维可视化和可审计的交互记录，清晰呈现了多智能体在有限通信半径下“同时起步—局部组队—多跳确认—分批通行—动态接替”的完整过程。
+
+同时需要明确本版的模型适用边界：软件在单进程内按同步时钟模拟局部通信与每跳 0.05\,s 的理想转发，未引入随机丢包、时钟漂移、传感器遮挡、非合作动态障碍物以及风浪/轮胎接地等随机扰动反馈；连续时间安全性依赖整步运动界成立，有限优先次序搜索亦不保证在任意新地图上均能找到全局最优解。后续工作可在此架构上进一步扩展异步通信抖动建模、在线控制输入二次规划（CBF-QP）闭环抗扰以及异构空地海联合编组仿真。
+
+\end{document}

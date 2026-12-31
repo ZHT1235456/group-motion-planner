@@ -1,0 +1,536 @@
+/* The opening is painted from the HTML before the WebGL bundle starts.
+   Only composited opacity and transforms change while Three compiles. */
+html,
+body {
+  margin: 0;
+  background: #121c29;
+}
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  overflow: hidden;
+  background: radial-gradient(ellipse 52% 61% at 50% 42%, #2c435e, #162437 67%, #101c2b);
+  color: #fcfbf5;
+  font-family: 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  --focus: 42%;
+  --size: clamp(138px, 23vh, 264px);
+  --enter: 1.89s;
+  user-select: none;
+  cursor: default;
+  transition: opacity 0.48s cubic-bezier(0.42, 0, 0.24, 1);
+}
+.intro-relief {
+  position: absolute;
+  inset: -4%;
+  background: center/cover no-repeat url('/relief.svg');
+  mask-image: radial-gradient(ellipse 60% 76% at 50% 48%, #0002 0, #0008 55%, #000b 76%, #000 100%);
+  animation: drift 7s cubic-bezier(0.23, 0.54, 0.31, 1) both;
+}
+.intro-field {
+  position: absolute;
+  top: var(--focus);
+  left: 50%;
+  width: max(100vw, 132vh);
+  height: max(100vh, 48vw);
+  transform: translate(-50%, -50%);
+  container-type: size;
+  pointer-events: none;
+}
+.intro-paths {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: passage var(--enter) ease-in-out both;
+}
+.beacon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 5px #e7f3ff15,
+    0 0 16px 5px currentColor;
+  animation: var(--enter) linear both;
+}
+.beacon::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  opacity: 0.52;
+}
+.intro-core {
+  position: absolute;
+  left: 50%;
+  top: var(--focus);
+  width: var(--size);
+  height: var(--size);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+}
+.intro-core > * {
+  position: absolute;
+}
+.intro-core:before {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(#ddedff17, transparent 66%);
+  animation: glow 1.45s 1.95s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  from {
+    opacity: 0;
+    transform: scale(0.78);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.16);
+  }
+}
+.intro-rose {
+  width: 100%;
+  height: 100%;
+  color: #d9e7f6;
+  animation: bearing 1.46s cubic-bezier(0.17, 0.54, 0.2, 1) both;
+}
+.intro-core img {
+  width: 43%;
+  filter: drop-shadow(0 0 18px #d0e5fb3d);
+  animation: launch-mark 1.45s cubic-bezier(0.23, 0.66, 0.2, 1) both;
+}
+.intro-pulse {
+  inset: 17%;
+  border: 1px solid #c9ddee;
+  border-radius: 50%;
+  opacity: 0;
+  animation: connect 0.87s 0.88s cubic-bezier(0.13, 0.62, 0.32, 1) both;
+}
+.intro-name {
+  position: absolute;
+  top: calc(var(--focus) + var(--size) * 0.54);
+  width: 100%;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: clamp(10px, 1.52vh, 18px);
+}
+.intro-name strong {
+  font-size: clamp(23px, 3.31vh, 41px);
+  font-weight: 550;
+  line-height: 1.4;
+  letter-spacing: 0.165em;
+  padding-left: 0.165em;
+  animation: lettering 0.76s 0.26s both;
+}
+.intro-name span {
+  color: #b6c6d8;
+  font:
+    500 clamp(9px, 1.15vh, 14px)/1.5 'Segoe UI',
+    Arial,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.259em;
+  padding-left: 0.259em;
+  animation: lettering 0.74s 0.46s both;
+}
+#splash.ready {
+  opacity: 0;
+  pointer-events: none;
+}
+#splash.ready .intro-core,
+#splash.ready .intro-name {
+  scale: 1.032;
+  opacity: 0;
+  transition:
+    scale 0.34s ease-out,
+    opacity 0.19s ease-in;
+}
+/* The name leaves the center before the masthead appears on the scene. */
+@media (prefers-reduced-motion: no-preference) {
+  body:has(#splash:not(.ready)) #app {
+    opacity: 0;
+    transition: none;
+  }
+  body:has(#splash.ready) #app {
+    transition: opacity 0.29s 0.19s ease-out;
+  }
+  body:has(#splash:not(.ready)) #app header {
+    translate: 0 -9px;
+  }
+  body:has(#splash:not(.ready)) #app :is(.readings, .views, #radar) {
+    translate: 0 9px;
+  }
+  body:has(#splash.ready) #app :is(header, .readings, .views, #radar) {
+    transition: translate 0.32s 0.16s cubic-bezier(0.25, 0.8, 0.16, 1);
+  }
+}
+#splash.fault {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+}
+#splash.fault img {
+  width: 72px;
+}
+#splash.fault strong {
+  font-size: 22px;
+}
+#splash.fault p {
+  margin: 0 16px;
+  color: #d5deed;
+}
+@keyframes drift {
+  from {
+    transform: scale(1.07);
+    opacity: 0.53;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes bearing {
+  from {
+    opacity: 0;
+    transform: scale(0.75) rotate(-36deg);
+  }
+  50% {
+    opacity: 0.52;
+  }
+  to {
+    opacity: 0.79;
+    transform: scale(1) rotate(0);
+  }
+}
+@keyframes connect {
+  0% {
+    opacity: 0;
+    transform: scale(0.33);
+  }
+  22% {
+    opacity: 0.68;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.89);
+  }
+}
+@keyframes lettering {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes passage {
+  0% {
+    opacity: 0.03;
+  }
+  45% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 0.14;
+  }
+}
+@keyframes launch-mark {
+  0% {
+    opacity: 0;
+    transform: scale(0.73) translateY(6px);
+  }
+  40% {
+    opacity: 0.3;
+    transform: scale(0.9);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.98);
+  }
+  77% {
+    opacity: 1;
+    transform: scale(1.075);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+/* Explicit cubic samples follow the three plotted paths in the opening.
+   A compositor can animate them even while the rendering thread is busy. */
+.beacon.first {
+  color: #e8f0fc;
+  animation-name: flight-0;
+  animation-delay: 0s;
+}
+@keyframes flight-0 {
+  0% {
+    transform: translate3d(-54.125cqw, 30cqh, 0) scale(1);
+  }
+  4.167% {
+    transform: translate3d(-44.476cqw, 26.699cqh, 0) scale(1);
+  }
+  8.333% {
+    transform: translate3d(-37.206cqw, 18.556cqh, 0) scale(1);
+  }
+  12.5% {
+    transform: translate3d(-31.453cqw, 8.208cqh, 0) scale(1);
+  }
+  16.667% {
+    transform: translate3d(-26.356cqw, -1.704cqh, 0) scale(1);
+  }
+  20.833% {
+    transform: translate3d(-21.055cqw, -8.542cqh, 0) scale(1);
+  }
+  25% {
+    transform: translate3d(-14.688cqw, -9.667cqh, 0) scale(1);
+  }
+  29.167% {
+    transform: translate3d(-11.221cqw, -7.932cqh, 0) scale(1);
+  }
+  33.333% {
+    transform: translate3d(-8.685cqw, -5.827cqh, 0) scale(1);
+  }
+  37.5% {
+    transform: translate3d(-6.688cqw, -3.667cqh, 0) scale(1);
+  }
+  41.667% {
+    transform: translate3d(-4.836cqw, -1.765cqh, 0) scale(1);
+  }
+  45.833% {
+    transform: translate3d(-2.737cqw, -0.438cqh, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0cqw, 0cqh, 0) scale(1.7);
+  }
+  54.167% {
+    transform: translate3d(4.845cqw, -1.694cqh, 0) scale(1);
+  }
+  58.333% {
+    transform: translate3d(8.847cqw, -5.774cqh, 0) scale(1);
+  }
+  62.5% {
+    transform: translate3d(12.422cqw, -11.069cqh, 0) scale(1);
+  }
+  66.667% {
+    transform: translate3d(15.986cqw, -16.412cqh, 0) scale(1);
+  }
+  70.833% {
+    transform: translate3d(19.957cqw, -20.63cqh, 0) scale(1);
+  }
+  75% {
+    transform: translate3d(24.75cqw, -22.556cqh, 0) scale(1);
+  }
+  79.167% {
+    transform: translate3d(30.11cqw, -21.426cqh, 0) scale(1);
+  }
+  83.333% {
+    transform: translate3d(34.919cqw, -18.037cqh, 0) scale(1);
+  }
+  87.5% {
+    transform: translate3d(39.43cqw, -13.556cqh, 0) scale(1);
+  }
+  91.667% {
+    transform: translate3d(43.894cqw, -9.148cqh, 0) scale(1);
+  }
+  95.833% {
+    transform: translate3d(48.562cqw, -5.981cqh, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(53.688cqw, -5.222cqh, 0) scale(1);
+  }
+}
+.beacon.second {
+  color: #94d2ff;
+  animation-name: flight-1;
+  animation-delay: 0.048s;
+}
+@keyframes flight-1 {
+  0% {
+    transform: translate3d(-53.125cqw, -22.444cqh, 0) scale(1);
+  }
+  4.167% {
+    transform: translate3d(-46.119cqw, -20.869cqh, 0) scale(1);
+  }
+  8.333% {
+    transform: translate3d(-40.137cqw, -15.547cqh, 0) scale(1);
+  }
+  12.5% {
+    transform: translate3d(-34.766cqw, -8.25cqh, 0) scale(1);
+  }
+  16.667% {
+    transform: translate3d(-29.593cqw, -0.749cqh, 0) scale(1);
+  }
+  20.833% {
+    transform: translate3d(-24.204cqw, 5.184cqh, 0) scale(1);
+  }
+  25% {
+    transform: translate3d(-18.188cqw, 7.778cqh, 0) scale(1);
+  }
+  29.167% {
+    transform: translate3d(-14.154cqw, 7.325cqh, 0) scale(1);
+  }
+  33.333% {
+    transform: translate3d(-11.208cqw, 5.86cqh, 0) scale(1);
+  }
+  37.5% {
+    transform: translate3d(-8.836cqw, 3.889cqh, 0) scale(1);
+  }
+  41.667% {
+    transform: translate3d(-6.521cqw, 1.918cqh, 0) scale(1);
+  }
+  45.833% {
+    transform: translate3d(-3.747cqw, 0.453cqh, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0cqw, 0cqh, 0) scale(1.7);
+  }
+  54.167% {
+    transform: translate3d(5.429cqw, 1.756cqh, 0) scale(1);
+  }
+  58.333% {
+    transform: translate3d(10.162cqw, 5.716cqh, 0) scale(1);
+  }
+  62.5% {
+    transform: translate3d(14.492cqw, 10.75cqh, 0) scale(1);
+  }
+  66.667% {
+    transform: translate3d(18.713cqw, 15.728cqh, 0) scale(1);
+  }
+  70.833% {
+    transform: translate3d(23.118cqw, 19.522cqh, 0) scale(1);
+  }
+  75% {
+    transform: translate3d(28cqw, 21cqh, 0) scale(1);
+  }
+  79.167% {
+    transform: translate3d(32.686cqw, 19.789cqh, 0) scale(1);
+  }
+  83.333% {
+    transform: translate3d(36.699cqw, 16.938cqh, 0) scale(1);
+  }
+  87.5% {
+    transform: translate3d(40.438cqw, 13.458cqh, 0) scale(1);
+  }
+  91.667% {
+    transform: translate3d(44.301cqw, 10.358cqh, 0) scale(1);
+  }
+  95.833% {
+    transform: translate3d(48.689cqw, 8.647cqh, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(54cqw, 9.333cqh, 0) scale(1);
+  }
+}
+.beacon.third {
+  color: #ffdda8;
+  animation-name: flight-2;
+  animation-delay: 0.099s;
+}
+@keyframes flight-2 {
+  0% {
+    transform: translate3d(-53.938cqw, 1.333cqh, 0) scale(1);
+  }
+  4.167% {
+    transform: translate3d(-46.55cqw, 0.725cqh, 0) scale(1);
+  }
+  8.333% {
+    transform: translate3d(-40.921cqw, -0.757cqh, 0) scale(1);
+  }
+  12.5% {
+    transform: translate3d(-36.352cqw, -2.597cqh, 0) scale(1);
+  }
+  16.667% {
+    transform: translate3d(-32.141cqw, -4.28cqh, 0) scale(1);
+  }
+  20.833% {
+    transform: translate3d(-27.591cqw, -5.29cqh, 0) scale(1);
+  }
+  25% {
+    transform: translate3d(-22cqw, -5.111cqh, 0) scale(1);
+  }
+  29.167% {
+    transform: translate3d(-17.875cqw, -4.262cqh, 0) scale(1);
+  }
+  33.333% {
+    transform: translate3d(-14.435cqw, -3.169cqh, 0) scale(1);
+  }
+  37.5% {
+    transform: translate3d(-11.305cqw, -2.014cqh, 0) scale(1);
+  }
+  41.667% {
+    transform: translate3d(-8.106cqw, -0.979cqh, 0) scale(1);
+  }
+  45.833% {
+    transform: translate3d(-4.464cqw, -0.247cqh, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0cqw, 0cqh, 0) scale(1.7);
+  }
+  54.167% {
+    transform: translate3d(4.853cqw, -0.759cqh, 0) scale(1);
+  }
+  58.333% {
+    transform: translate3d(8.991cqw, -2.519cqh, 0) scale(1);
+  }
+  62.5% {
+    transform: translate3d(12.625cqw, -4.667cqh, 0) scale(1);
+  }
+  66.667% {
+    transform: translate3d(15.968cqw, -6.593cqh, 0) scale(1);
+  }
+  70.833% {
+    transform: translate3d(19.23cqw, -7.685cqh, 0) scale(1);
+  }
+  75% {
+    transform: translate3d(22.625cqw, -7.333cqh, 0) scale(1);
+  }
+  79.167% {
+    transform: translate3d(28.002cqw, -3.246cqh, 0) scale(1);
+  }
+  83.333% {
+    transform: translate3d(32.016cqw, 3.329cqh, 0) scale(1);
+  }
+  87.5% {
+    transform: translate3d(35.617cqw, 10.861cqh, 0) scale(1);
+  }
+  91.667% {
+    transform: translate3d(39.755cqw, 17.819cqh, 0) scale(1);
+  }
+  95.833% {
+    transform: translate3d(45.378cqw, 22.672cqh, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(53.438cqw, 23.889cqh, 0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #splash *,
+  #splash .intro-core:before {
+    animation: none !important;
+  }
+  #splash .beacon {
+    display: none;
+  }
+  #splash .intro-paths {
+    opacity: 0.12;
+  }
+  #splash {
+    transition-duration: 0.12s;
+  }
+}

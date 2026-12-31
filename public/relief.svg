@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" fill="none" stroke="#91b3d1">
+<defs>
+<path id="ridge" d="M-530 4C-510 -93 -365 -82 -341 -194S-196 -297 -138 -361S18 -425 85 -358S204 -315 254 -216S203 -109 291 -79S425 -19 408 62S341 123 319 195S260 256 208 259S150 356 59 364S-14 305 -95 305S-192 288 -211 235S-275 206 -313 175S-333 110 -391 90S-550 95 -530 4Z" vector-effect="non-scaling-stroke"/>
+<g id="terrain"><use href="#ridge" transform="rotate(0.00) scale(0.102)" opacity=".95" />
+<use href="#ridge" transform="rotate(0.85) scale(0.157)" opacity=".48" />
+<use href="#ridge" transform="rotate(1.70) scale(0.212)" opacity=".48" />
+<use href="#ridge" transform="rotate(2.55) scale(0.267)" opacity=".48" />
+<use href="#ridge" transform="rotate(3.40) scale(0.322)" opacity=".48" />
+<use href="#ridge" transform="rotate(4.25) scale(0.377)" opacity=".95" />
+<use href="#ridge" transform="rotate(5.10) scale(0.432)" opacity=".48" />
+<use href="#ridge" transform="rotate(5.95) scale(0.487)" opacity=".48" />
+<use href="#ridge" transform="rotate(6.80) scale(0.542)" opacity=".48" />
+<use href="#ridge" transform="rotate(7.65) scale(0.597)" opacity=".48" />
+<use href="#ridge" transform="rotate(8.50) scale(0.652)" opacity=".95" />
+<use href="#ridge" transform="rotate(9.35) scale(0.707)" opacity=".48" />
+<use href="#ridge" transform="rotate(10.20) scale(0.762)" opacity=".48" />
+<use href="#ridge" transform="rotate(11.05) scale(0.817)" opacity=".48" />
+<use href="#ridge" transform="rotate(11.90) scale(0.872)" opacity=".48" />
+<use href="#ridge" transform="rotate(12.75) scale(0.927)" opacity=".95" />
+<use href="#ridge" transform="rotate(13.60) scale(0.982)" opacity=".48" />
+<use href="#ridge" transform="rotate(14.45) scale(1.037)" opacity=".48" />
+<use href="#ridge" transform="rotate(15.30) scale(1.092)" opacity=".48" />
+<use href="#ridge" transform="rotate(16.15) scale(1.147)" opacity=".48" />
+<use href="#ridge" transform="rotate(17.00) scale(1.202)" opacity=".95" />
+<use href="#ridge" transform="rotate(17.85) scale(1.257)" opacity=".48" />
+<use href="#ridge" transform="rotate(18.70) scale(1.312)" opacity=".48" />
+<use href="#ridge" transform="rotate(19.55) scale(1.367)" opacity=".48" />
+<use href="#ridge" transform="rotate(20.40) scale(1.422)" opacity=".48" /></g>
+<pattern id="dots" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M0 0h1v1H0Z" stroke="none" fill="#d9ebff" opacity=".4"/></pattern>
+<pattern id="cross" width="160" height="160" patternUnits="userSpaceOnUse"><path d="M76 80H84M80 76V84" stroke="#c6e0f2" stroke-width="1"/></pattern>
+</defs>
+<g stroke-width=".9" opacity=".32"><use href="#terrain" transform="translate(44 56) rotate(-32) scale(1.2 .89)"/><use href="#terrain" transform="translate(86 890) rotate(-120) scale(.84 1.14)"/><use href="#terrain" transform="translate(1569 732) rotate(-197) scale(1.25 .83)"/><use href="#terrain" transform="translate(1493 -90) rotate(35) scale(1.24 .78)"/></g>
+<path d="M0 0H1600V900H0Z" fill="url(#dots)" stroke="none"/>
+<path d="M0 0H1600V900H0Z" fill="url(#cross)" stroke="none" opacity=".33"/>
+</svg>
