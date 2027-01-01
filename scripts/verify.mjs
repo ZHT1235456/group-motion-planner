@@ -141,6 +141,8 @@ for (const scenario of scenarios)
         for (const event of r.meetings) {
           const group = event.members
           const certificate = event.barrier
+          assert.ok(group.every((id) => event.candidates.includes(id)))
+          assert.ok(event.warning.some((id) => group.includes(id)))
           assert.equal(certificate.order, mode === 'forest' ? 3 : 2)
           assert.ok(certificate.brake >= tolerance)
           const next = r.meetings.find(
@@ -170,7 +172,10 @@ for (const scenario of scenarios)
             assert.equal(event.receivedAt, (snapshotTick + event.hops) * dt)
             assert.equal(event.plannedAt, event.receivedAt)
             assert.equal(event.acknowledgedAt, (snapshotTick + 2 * event.hops) * dt)
-            assert.ok(event.commit >= event.acknowledgedAt)
+            assert.ok(event.commit > event.acknowledgedAt)
+            assert.ok(event.commit - event.acknowledgedAt <= decisionPeriod + 1e-9)
+            assert.equal(Math.round(event.commit / dt) % 2, 0)
+            assert.equal(Math.min(...event.departures), event.commit)
             for (const [j, id] of group.entries()) {
               const actual = r.frames[Math.round(event.plannedAt / dt)][id]
               assert.ok(actual.speed === 0 && dist2(actual.p, event.stops[j].p) < 1e-12)

@@ -1,8 +1,12 @@
+[workspace]
+members = ["planner"]
+resolver = "2"
+
 [package]
 name = "motion-studio"
-version = "1.6.0"
+version = "1.8.0"
 edition = "2021"
-description = "分布式多智能体运动规划"
+description = "多智能体分组运动规划"
 authors = ["Motion Studio"]
 
 [build-dependencies]

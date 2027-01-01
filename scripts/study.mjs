@@ -160,6 +160,10 @@ for (const scenario of scenarios)
             all_stopped_s: m.stop,
             commit_s: m.commit,
             members: m.members.map((id) => id + 1).join('|'),
+            candidates: m.candidates.map((id) => id + 1).join('|'),
+            warning: m.warning.map((id) => id + 1).join('|'),
+            omitted: m.candidates.length - m.members.length,
+            confirmed_wait_s: m.acknowledgedAt === null ? '' : m.commit - m.acknowledgedAt,
             departures_s: m.departures.map((t) => t.toFixed(6)).join('|'),
             prior_rounds: m.previous.join('|'),
             brake_fractions: m.braking.join('|'),
@@ -219,6 +223,11 @@ for (const scenario of scenarios)
           replaced,
           replaced_after_commit: queuedRevision,
           memberships: records.reduce((sum, m) => sum + m.members.length, 0),
+          candidate_memberships: run.meetings.reduce((sum, m) => sum + m.candidates.length, 0),
+          confirmed_memberships: run.meetings.reduce(
+            (sum, m) => sum + (m.acknowledgedAt === null ? 0 : m.members.length),
+            0,
+          ),
           largest: Math.max(0, ...records.map((m) => m.members.length)),
           min_gap_m: minimum,
           min_certificate_m: run.frames.reduce(

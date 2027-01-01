@@ -1,4 +1,6 @@
 import './ui/style.css'
+import './ui/settings.css'
+import { playOpening } from './ui/opening'
 import { preloadSurfaces } from './world/materials'
 import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -15,6 +17,7 @@ import type { Layers } from './world/stage'
 import { modes, specs, ids, motionLimits, palettes, maxAgents, minAgents } from './simulation/scenes.ts'
 import type { Mode } from './simulation/scenes.ts'
 import { liveSimulation, phaseText, bitCount } from './simulation/planner.ts'
+import { NativeSimulation } from './simulation/native.ts'
 import type { Options, Sample, LiveSimulation } from './simulation/planner.ts'
 
 const get = <E extends HTMLElement = HTMLElement>(query: string) => document.querySelector<E>(query)!
@@ -47,7 +50,7 @@ const layers: Layers = { tags: true, trails: true, paths: false, radio: 'auto', 
 const names = { road: '无人车', sea: '无人船', forest: '无人机' }
 const moves = { road: '自主行驶', sea: '自主航行', forest: '自主飞行' }
 let stage: Stage,
-  run: LiveSimulation,
+  run: LiveSimulation | NativeSimulation,
   frame: Sample[] = []
 let cfg: Options = { mode: 'road', count: 6, range: 18, scenario: 'chain' }
 let playing = true,
@@ -108,7 +111,18 @@ function wake() {
 function reservePanel() {
   stage.setSheetInset(panel ? window.innerWidth - get('#' + panel).getBoundingClientRect().left + 12 : 0)
 }
+function settingsPage(details: boolean, focus = true) {
+  const settings = get('#settings')
+  const list = get('#limits')
+  get('#settings-form').hidden = details
+  list.hidden = !details
+  settings.classList.toggle('show-limits', details)
+  label(get('#settings h2'), details ? '动力学与运动限制' : '仿真设置')
+  get('#settings .sheet-body').scrollTop = 0
+  if (focus) btn(details ? 'back-settings' : 'limits').focus()
+}
 function showPanel(which = '') {
+  if (which === 'settings') settingsPage(false, false)
   panel = which
   app.dataset.panel = which
   invalidate()
@@ -134,13 +148,31 @@ function updatePlay() {
   btn('reset').hidden = run.done
   all('[data-rate]').forEach((o) => pressed(o, Number(o.dataset.rate) === rate))
 }
-function restart() {
-  records.reset()
-  run = liveSimulation(cfg, run.routes)
-  time = 0
-  playing = true
-  updatePlay()
-  invalidate()
+// Run a short burst of commands in input order even if a reset or scene
+// change is still waiting on the native planner.
+const inputs: (() => void)[] = []
+function readyForInput() {
+  loading = false
+  wake()
+  while (!loading && inputs.length) inputs.shift()!()
+}
+async function restart() {
+  if (loading) return
+  loading = true
+  try {
+    run = native ? await NativeSimulation.create(cfg, run.routes) : liveSimulation(cfg, run.routes)
+    records.reset()
+    time = 0
+    playing = true
+    prior = performance.now()
+    updatePlay()
+    invalidate()
+  } catch (err) {
+    console.error(err)
+    notify(String(err), 5000)
+  } finally {
+    readyForInput()
+  }
 }
 function play(next: boolean) {
   if (next && run.done) restart()
@@ -186,10 +218,12 @@ function applyControls() {
   dynamics.configure(cfg.mode, m)
   invalidate()
 }
-function setup(next: Options) {
+async function setup(next: Options, initial?: NativeSimulation) {
   const fresh = !run || run.cfg.mode !== next.mode || run.cfg.scenario !== next.scenario
   // Radio range and population only change timing or the number of routes.
-  const computed = liveSimulation(next, fresh ? undefined : run.routes)
+  const priorRoutes = fresh ? undefined : run.routes
+  const computed =
+    initial ?? (native ? await NativeSimulation.create(next, priorRoutes) : liveSimulation(next, priorRoutes))
   if (fresh) stage.load(computed)
   else stage.configure(computed)
   run = computed
@@ -199,7 +233,9 @@ function setup(next: Options) {
   records.reset()
   const scene = specs[cfg.mode]
   app.dataset.scene = cfg.mode
-  get('#unit-art').innerHTML = elevation(cfg.mode)
+  const profile = elevation(cfg.mode)
+  get('#unit-art').innerHTML = profile
+  get('#limits-art').innerHTML = profile
   label(get('#scene-en'), { road: 'Country Roads', sea: 'Coastal Reefs', forest: 'Forest Flight' }[cfg.mode])
   label(get('#scenario'), cfg.scenario === 'chain' ? '连续交会' : '单点交汇')
   label(get('#agent-unit'), scene.unit)
@@ -226,7 +262,7 @@ function setup(next: Options) {
   draw(0)
   prior = performance.now()
 }
-function change(next: Partial<Options>) {
+async function change(next: Partial<Options>) {
   if (loading) return
   const nextCfg = { ...cfg, ...next }
   if (
@@ -239,32 +275,22 @@ function change(next: Partial<Options>) {
   if (nextCfg.mode !== cfg.mode) showPanel()
   // Small population/range adjustments reuse the current environment.
   // Keep the controls in place without flashing a loading overlay.
-  if (nextCfg.mode === cfg.mode && nextCfg.scenario === cfg.scenario) {
-    try {
-      setup(nextCfg)
-    } catch (err) {
-      console.error(err)
-      notify(String(err), 5000)
-    }
-    wake()
-    return
-  }
   loading = true
-  get('#wait').hidden = false
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      try {
-        setup(nextCfg)
-      } catch (err) {
-        console.error(err)
-        notify(String(err), 5000)
-      } finally {
-        loading = false
-        get('#wait').hidden = true
-        wake()
-      }
-    }),
-  )
+  try {
+    if (nextCfg.mode !== cfg.mode || nextCfg.scenario !== cfg.scenario) {
+      get('#wait').hidden = false
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      )
+    }
+    await setup(nextCfg)
+  } catch (err) {
+    console.error(err)
+    notify(String(err), 5000)
+  } finally {
+    get('#wait').hidden = true
+    readyForInput()
+  }
 }
 // Label coordinates are bottom centres. The SVG leader always ends at
 // the projected body, even when a dense crossing needs a second column.
@@ -435,6 +461,7 @@ function updateStatus() {
   }
 }
 function draw(delta: number) {
+  if (playing && run instanceof NativeSimulation) time = run.prepare(time, rate)
   frame = run.advance(time)
   if (run.done && time >= run.time && playing) {
     time = run.time
@@ -489,6 +516,10 @@ async function windowSize(full: boolean) {
   }
 }
 function act(action: string) {
+  if (action === 'limits' || action === 'back-settings') {
+    settingsPage(action === 'limits')
+    return
+  }
   if (['layers', 'settings', 'help', 'history'].includes(action)) {
     if (clean) act('hide')
     showPanel(panel === action ? '' : action)
@@ -571,9 +602,15 @@ function bind() {
   ]) {
     window.addEventListener(event, wake, { capture: true, passive: true })
   }
-  app.addEventListener('click', (e) => {
+  app.addEventListener('click', function click(e) {
     const control = (e.target as HTMLElement).closest('button')
-    if (!control || loading) return
+    if (!control) return
+    if (loading && control.dataset.action !== 'quit') {
+      inputs.push(() => {
+        if (control.isConnected) click.call(app, e)
+      })
+      return
+    }
     const d = control.dataset
     if (d.scenario) change({ scenario: d.scenario as Scenario })
     if (d.contact) act('history')
@@ -660,16 +697,24 @@ function bind() {
   })
   document.addEventListener('fullscreenchange', () => void syncWindow())
   window.addEventListener('contextmenu', (e) => e.preventDefault())
-  window.addEventListener('keydown', (e) => {
-    if (loading || e.altKey || e.metaKey || e.ctrlKey || e.repeat) return
+  window.addEventListener('keydown', function shortcut(e) {
+    if (e.altKey || e.metaKey || e.ctrlKey || e.repeat) return
+    if (loading) {
+      if (e.code === 'Space' || e.code === 'F11') e.preventDefault()
+      inputs.push(() => shortcut.call(window, e))
+      return
+    }
     if (e.code === 'Escape') {
-      if (panel) showPanel()
+      if (panel === 'settings' && !get('#limits').hidden) settingsPage(false)
+      else if (panel) showPanel()
       else if (clean) act('hide')
       else if (stage.cameraMode === 'follow') act('follow')
       else if (stage.focus >= 0) select(-1)
       else if (hasFullscreen) void windowSize(false)
-    } else if (e.code === 'Space') act('play')
-    else if (e.code === 'KeyF') act('follow')
+    } else if (e.code === 'Space') {
+      if (e.target instanceof Element && e.target.closest('#settings button')) return
+      act('play')
+    } else if (e.code === 'KeyF') act('follow')
     else if (e.code === 'KeyR') act('reset')
     else if (e.code === 'KeyV') act('top')
     else if (e.code === 'KeyH') act('hide')
@@ -688,23 +733,22 @@ function bind() {
 async function start() {
   const splash = get('#splash')
   try {
-    // Start GPU setup in parallel with the opening. Let the three traces
-    // leave the viewport and the first actual 3D frame paint before reveal.
-    const emergence = Promise.allSettled(
-      all('.beacon').flatMap((el) => el.getAnimations().map((a) => a.finished)),
+    // Prepare only the starting snapshot during the intro. The worker stays
+    // idle until the first scene draw requests the next physics interval.
+    let initial: NativeSimulation | undefined
+    const assets = Promise.all([preloadSurfaces(), native ? NativeSimulation.create(cfg) : undefined]).then(
+      ([, ready]) => {
+        initial = ready
+      },
     )
-    await preloadSurfaces()
-    stage = new Stage(world)
-    setup(cfg)
-    await emergence
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-    splash.classList.add('ready')
-    await Promise.allSettled(splash.getAnimations().map((a) => a.finished))
-    splash.remove()
+    await playOpening(splash, assets, async () => {
+      stage = new Stage(world)
+      await setup(cfg, initial)
+    })
     bind()
     wake()
     void syncWindow()
-    if (import.meta.env.DEV) {
+    if (import.meta.env.DEV && !native) {
       Object.assign(window, {
         studio: {
           stage,
@@ -744,8 +788,9 @@ async function start() {
   } catch (err) {
     console.error(err)
     splash.className = 'fault'
-    splash.innerHTML =
-      '<img src="/mark.svg" alt=""><strong>无法初始化三维视图</strong><p>请确认系统启用了 WebGL 2 和硬件加速。</p>'
+    splash.innerHTML = '<img src="/mark.svg" alt=""><strong>仿真初始化失败</strong><p></p>'
+    splash.querySelector('p')!.textContent =
+      err instanceof Error ? err.message : '请确认系统启用了 WebGL 2 和硬件加速。'
   }
 }
 requestAnimationFrame(start)

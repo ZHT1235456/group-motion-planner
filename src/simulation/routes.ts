@@ -90,7 +90,7 @@ function corridorDrive(id: number) {
     nodes.push(avenue(end, z))
   } else if (id === 1 || id === 4) {
     const sign = id === 1 ? 1 : -1,
-      start = id === 1 ? -18.7 : 28.9,
+      start = id === 1 ? -18.7 : 23.9,
       end = id === 1 ? -4 : -49
     const cx = west + sign * 7.8,
       cz = sign * (outerRoad - 7.8)
@@ -103,10 +103,10 @@ function corridorDrive(id: number) {
   } else {
     const [start, end, junction] = (
       {
-        2: [-19, -26, middle],
-        3: [-31, 20.7, east],
-        5: [-23, 26, middle],
-        6: [-32, -15.6, east],
+        2: [-14, -26, middle],
+        3: [-23, 20.7, east],
+        5: [-16, 26, middle],
+        6: [-24, -15.6, east],
       } as const
     )[id as 2 | 3 | 5 | 6]
     const sign = Math.sign(end),

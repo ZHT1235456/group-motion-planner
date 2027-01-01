@@ -1,5 +1,7 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
+import { observeOpening, checkOpening } from './opening-probe.mjs'
+import { checkSettings } from './settings-check.mjs'
 const port = Number(process.argv[2])
 assert.ok(Number.isInteger(port) && port > 0 && port <= 65535)
 const app = await chromium.connectOverCDP('http://127.0.0.1:' + port, { timeout: 12000 })
@@ -14,6 +16,36 @@ page.on('console', (e) => {
 try {
   await page.locator('button[data-action="quit"]').waitFor({ state: 'visible' })
   await page.waitForSelector('#splash', { state: 'detached' })
+  // A cold launch can paint before the test attaches. Observe a complete
+  // navigation on this same WebView2, without touching its media settings.
+  let openingWorker = false
+  page.on('worker', (worker) => {
+    if (worker.url().includes('opening.worker')) openingWorker = true
+  })
+  await page.addInitScript(observeOpening)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => window.introCheck?.gone, null, { timeout: 60000 })
+  checkOpening(await page.evaluate(() => window.introCheck), 'native opening')
+  assert.ok(openingWorker, 'No bundled animation worker in WebView2')
+  assert.ok(
+    page.workers().some((w) => w.url().includes('planner.worker')),
+    'No bundled Rust planner worker',
+  )
+  const engine = await page.evaluate(async () => {
+    const response = await fetch('/planner.wasm')
+    if (!response.ok) throw Error('Missing embedded planner')
+    const bytes = await response.arrayBuffer()
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+    return {
+      valid: WebAssembly.validate(bytes),
+      size: bytes.byteLength,
+      sha256: Array.from(digest, (n) => n.toString(16).padStart(2, '0')).join(''),
+    }
+  })
+  assert.ok(engine.valid)
+  if (process.env.EXPECTED_PLANNER_SHA256)
+    assert.equal(engine.sha256, process.env.EXPECTED_PLANNER_SHA256.toLowerCase())
+  console.log('PASS embedded planner', engine.size, 'bytes, SHA-256', engine.sha256)
   const win = await page.evaluate(() => ({
     title: document.title,
     screen: [screen.width, screen.height],
@@ -24,7 +56,7 @@ try {
     control: document.querySelector('[data-action="fullscreen"]').getAttribute('aria-label'),
   }))
   console.log('Native WebView2', JSON.stringify(win))
-  assert.equal(win.title, '分布式多智能体运动规划')
+  assert.equal(win.title, '多智能体分组运动规划')
   assert.match(win.control, /退出全屏/)
   assert.ok(win.screen.every((size, i) => Math.abs(win.window[i] - size) <= 1))
   async function checkOverlay() {
@@ -55,6 +87,9 @@ try {
     0,
   )
   assert.equal(await page.evaluate(() => typeof window.studio), 'undefined')
+  await page.keyboard.press('r')
+  await page.mouse.move(420, 300)
+  await checkSettings(page, true)
   await page.keyboard.press('r')
   await page.screenshot({ path: '.qa/native-road.png', timeout: 8000 })
   await page.waitForFunction(
@@ -105,8 +140,17 @@ try {
     throw new Error('Missing contact phase ' + phase)
   }
   await observeContact('braking')
-  await observeContact('negotiating')
-  await page.keyboard.press('Space')
+  // The card uses the continuous stop time. The vehicle phases update on
+  // the next physics tick. Pause when both are in the first negotiation.
+  await page.mouse.move(174, 325)
+  await page.waitForFunction(() => {
+    const card = document.querySelector('.contact[data-step="negotiating"] button')
+    if (!card?.getClientRects().length || document.querySelector('#activity').textContent !== '2 辆协商中')
+      return false
+    document.querySelector('[data-action="play"]').click()
+    return true
+  })
+  assert.equal(await page.locator('#meeting-count').textContent(), '1')
   await page.waitForFunction(() => document.querySelector('[data-action="play"]').dataset.running === 'false')
   assert.equal(await page.locator('#activity').textContent(), '2 辆协商中')
   assert.deepEqual(await page.locator('.contact button i').allTextContents(), ['01', '02'])
@@ -168,6 +212,7 @@ try {
     '最迟收到停车通知',
     '状态交换',
     '停稳重算 / 全组确认',
+    '确认至首批放行',
     '放行段最小余量',
     '对应成员与时刻',
     '筛除时差',

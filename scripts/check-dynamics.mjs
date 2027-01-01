@@ -81,8 +81,8 @@ function checkEquations(leg, ctx) {
 }
 
 for (const [mode, id, t] of [
-  ['road', 3, 15.65],
-  ['sea', 3, 24],
+  ['road', 3, 13.5],
+  ['sea', 3, 21.6],
   ['forest', 0, 0.85],
 ]) {
   const ctx = limits(mode, motionLimits(mode, 18))
@@ -149,7 +149,8 @@ const five = [
   [-92, 2.55, 67, 2.55],
   [2.55, 97, 2.55, -68],
   [-99, 2.55, 53, 2.55],
-  [8, -113.6, 8, 60],
+  // Intercept the same accelerating convoy after the shorter handshake.
+  [8, -108.5, 8, 60],
   [-99, 180, 85, 180],
 ]
 for (const offset of [0, 18.3, -100]) {
@@ -163,7 +164,7 @@ for (const offset of [0, 18.3, -100]) {
     for (let i = 1; i < 5; i++)
       for (let j = 0; j < i; j++)
         measured = Math.min(measured, separation(old[i].p, now[i].p, old[j].p, now[j].p) - 4.24)
-    if (Math.abs(run.time - 34.8) < dt / 2) {
+    if (Math.abs(run.time - 33.2) < dt / 2) {
       const stopX = (q) => q.p.x + q.speed ** 2 / (2 * 2.25)
       // The following car is a relay recipient. It must coast for one
       // physics tick before its newly commanded brake can take effect.
@@ -173,21 +174,21 @@ for (const offset of [0, 18.3, -100]) {
       assert.ok(now[4].speed > 3 && !now[4].group)
       near('selected deceleration', now[0].drive.acceleration + 1.125, 1e-9)
     }
-    if (Math.abs(run.time - 34.85) < dt / 2) {
+    if (Math.abs(run.time - 33.25) < dt / 2) {
       assert.equal(now[2].phase, 'brake')
       near('received brake', now[2].drive.acceleration + 2.25, 1e-9)
     }
   }
   const [a, b] = run.meetings
   assert.equal(run.meetings.length, 2)
-  assert.ok(Math.abs(a.time - 28.5) < 1e-7 && Math.abs(b.time - 34.8) < 1e-7)
+  assert.ok(Math.abs(a.time - 28.5) < 1e-7 && Math.abs(b.time - 33.2) < 1e-7)
   assert.deepEqual(
     b.notice.map((t) => Math.round((t - b.time) / dt)),
     [0, 1, 1, 0],
   )
   assert.deepEqual(b.previous, [1, 1, 1, 0])
   assert.deepEqual(b.braking, [0.5, 1, 1, 1])
-  assert.ok(collisionIfFull < -0.309 && measured > 0.421 && measured < 0.422)
+  assert.ok(collisionIfFull < -0.37 && measured > 0.304 && measured < 0.305)
   assert.ok(run.latest.every((s) => s.phase === 'done'))
   if (!offset) console.log('PASS five cars', { collisionIfFull, measured, arrival: run.time })
 }

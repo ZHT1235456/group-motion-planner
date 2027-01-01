@@ -1,5 +1,5 @@
 import type { Scenario } from './encounters.ts'
-import { motionLimits, dist2, mix } from './scenes.ts'
+import { motionLimits, comparePosition, dist2, mix } from './scenes.ts'
 import type { Mode, Point } from './scenes.ts'
 import { checkAgentCount, makeRoutes } from './routes.ts'
 import type { Route } from './routes.ts'
@@ -66,6 +66,8 @@ export interface Meeting {
   stop: number
   commit: number
   members: number[]
+  candidates: number[]
+  warning: number[]
   departures: number[]
   braking: number[]
   stops: Body[]
@@ -256,13 +258,35 @@ type Waiting = {
   gathered?: number
   offer?: {
     time: number
+    commit: number
     departures: number[]
     legs: ReturnType<typeof release>[]
     barrier: Meeting['barrier']
   }
 }
 
-const assembling = (m: Motion, t: number) => m.event && !m.blocked && t < m.event.commit
+const assembling = (m: Motion, t: number) =>
+  // At the boundary itself, no interval of the new command has run yet.
+  m.event && !m.blocked && (m.event.acknowledgedAt === null || t <= m.event.commit)
+
+// A new command may start only on a decision boundary, after the last
+// acknowledgement. Never invalidate the brake saved for the current interval.
+function releaseBoundary(ackTick: number) {
+  const stride = Math.round(decisionPeriod / dt)
+  return (Math.floor(ackTick / stride) + 1) * stride * dt
+}
+
+// Advertised crossing, using only the approaching agent's current motion.
+function approaches(moving: Motion, point: Point, t: number, ctx: Context, range: number, extra = 0) {
+  const threshold = ctx.spec.radius * 2 + ctx.bound * step + 0.29 + extra
+  const horizon = range / ctx.bound + ctx.spec.topSpeed / ctx.spec.accel
+  for (let j = 0; j <= Math.ceil(horizon / step);) {
+    const d = dist2(positionAt(moving, t + j * step), point)
+    if (d <= threshold ** 2) return true
+    j += nextCheck(d, threshold, ctx.bound * step)
+  }
+  return false
+}
 
 // A newly visible free mover approaching the group's crossing need not
 // wait for an as-yet unknown release schedule. Ignore passing radio links.
@@ -274,8 +298,6 @@ function incoming(
   ctx: Context,
   range: number,
 ): Risk | undefined {
-  const threshold = ctx.spec.radius * 2 + ctx.bound * step + 0.29
-  const horizon = range / ctx.bound + ctx.spec.topSpeed / ctx.spec.accel
   for (const q of component) {
     const moving = motions[q]
     if (frame[q].phase !== 'travel' || frame[q].speed < 1e-7) continue
@@ -288,6 +310,10 @@ function incoming(
         !(frame[q].peers & (1 << i)) ||
         !old ||
         !assembling(motions[i], t) ||
+        // At the release boundary the direct peer advertises an actual
+        // trajectory. Let predictedConflict test it before the first step.
+        // Merely crossing the old warning point later is not a conflict.
+        (old.acknowledgedAt !== null && t >= old.commit) ||
         moving.event === old ||
         seen.has(old)
       )
@@ -296,14 +322,68 @@ function incoming(
       seen.add(old)
       // The observed peer advertises the conflict location. Its future
       // controls and the unannounced departure order are not assumed.
-      for (let j = 0; j <= Math.ceil(horizon / step);) {
-        const u = positionAt(moving, t + j * step),
-          d = dist2(u, old.conflict)
-        if (d <= threshold ** 2) return { point: old.conflict, pair: [i, q], trigger: 'entry' }
-        j += nextCheck(d, threshold, ctx.bound * step)
-      }
+      if (approaches(moving, old.conflict, t, ctx, range))
+        return { point: old.conflict, pair: [i, q], trigger: 'entry' }
     }
   }
+}
+
+// The stable radio component is an upper bound on the group. Retain the
+// warning pair, affected followers, whole unfinished negotiations, and a
+// stable relay path for each of them. The real delayed brakes are checked
+// again in reserveGroup, and the full component must still be able to stop.
+function affectedGroup(
+  ids: number[],
+  graph: number[],
+  risk: Risk,
+  motions: Motion[],
+  brakes: Motion[],
+  heard: number[],
+  t: number,
+  ctx: Context,
+  range: number,
+) {
+  if (ids.length <= 2 || !risk.pair.every((i) => ids.includes(i))) return ids
+  const depths = hopsFrom(ids, graph, [risk.pair[0]])
+  if (!depths) return ids
+  const parents = new Map<number, number>()
+  ids.forEach((id, j) => {
+    const parent = ids.find((i, k) => graph[id] & (1 << i) && depths[k] === depths[j] - 1)
+    if (parent !== undefined) parents.set(id, parent)
+  })
+  const needed = new Set<number>()
+  function retain(id: number) {
+    if (needed.has(id)) return
+    needed.add(id)
+    const parent = parents.get(id)
+    if (parent !== undefined) retain(parent)
+    if (assembling(motions[id], t)) motions[id].event!.members.forEach(retain)
+  }
+  risk.pair.forEach(retain)
+  // An ongoing brake or an unreleased batch has no independent onward
+  // trajectory. Keep the occupants of the crossing until they have cleared it.
+  const approachBuffer = ctx.spec.topSpeed ** 2 / (2 * ctx.spec.accel)
+  for (const j of ids) {
+    if (
+      assembling(motions[j], t) ||
+      motions[j].depart > t ||
+      approaches(motions[j], risk.point, t, ctx, range, approachBuffer)
+    )
+      retain(j)
+  }
+  const mixed = motions.slice()
+  // Set iteration visits newly retained members too, including relays.
+  for (const i of needed) {
+    mixed[i] = brakes[i]
+    for (const j of ids) {
+      if (needed.has(j)) continue
+      if (!(heard[i] & (1 << j)) || !(heard[j] & (1 << i))) continue
+      const pair = [i, j]
+      if (predictedConflict(pair, motions, t, ctx, heard) || predictedConflict(pair, mixed, t, ctx, heard))
+        retain(j)
+    }
+  }
+  return ids.filter((i) => needed.has(i))
 }
 
 // During preparation there is no release program, and no departure time.
@@ -324,6 +404,7 @@ function reserveGroup(
   meetings: Meeting[],
   edges: number[],
   fallback?: Halt[],
+  candidates = ids,
 ) {
   const participants = memberBits(ids)
   const outside = component.filter((i) => !(participants & (1 << i)))
@@ -346,24 +427,35 @@ function reserveGroup(
   const stops = fallback ?? chooseStops(ids, motions, routes, t, ctx, delays, stable, range).stops
   if (!stops || (fallback && !stable(stops))) return
   const times = stops.map((s) => t + s.leg.duration)
-  const stop = Math.max(...times),
-    commit = stop + 1.45 + 0.12 * ids.length
+  const stop = Math.max(...times)
+  // A connected group of n members needs at most n-1 hops each way.
+  // This deadline is provisional until a real stationary exchange completes.
+  const commit = releaseBoundary(Math.ceil(stop / dt) + 2 * (ids.length - 1))
   const check = measureStops(stops, ctx)
   if (!(check.minimum >= tolerance)) return
+  // Keep public records in display order; this order never selects a brake.
+  const order = ids.map((_, j) => j).sort((a, b) => ids[a] - ids[b])
+  const members = order.map((j) => ids[j])
   const event: Meeting = {
-    members: ids,
+    members,
+    candidates: candidates.slice().sort((a, b) => a - b),
+    warning: risk.pair.slice(),
     time: t,
     stop,
     commit,
     conflict: risk.point,
     trigger: risk.trigger,
-    formation: ids.map((i) => ({ x: frame[i].p.x, z: frame[i].p.z, peers: frame[i].peers & participants })),
+    formation: members.map((i) => ({
+      x: frame[i].p.x,
+      z: frame[i].p.z,
+      peers: frame[i].peers & participants,
+    })),
     departures: [],
-    previous: ids.map((i) => (motions[i].event ? meetings.indexOf(motions[i].event!) + 1 : 0)),
-    braking: stops.map((s) => s.fraction),
-    stops: stops.map((s) => s.parked),
-    stopTimes: times,
-    notice: delays.map((x) => x + t),
+    previous: members.map((i) => (motions[i].event ? meetings.indexOf(motions[i].event!) + 1 : 0)),
+    braking: order.map((j) => stops[j].fraction),
+    stops: order.map((j) => stops[j].parked),
+    stopTimes: order.map((j) => times[j]),
+    notice: order.map((j) => delays[j] + t),
     hops: 0,
     receivedAt: null,
     plannedAt: null,
@@ -383,7 +475,7 @@ function reserveGroup(
     },
   }
   const base = stops.map((s, i) => awaiting(s, t, event, delays[i]))
-  return { event, base }
+  return { event, base, ids }
 }
 
 // Never extrapolate a future group state into a release. Once everyone
@@ -417,10 +509,11 @@ function advanceMeeting(
   if (!ids.every((i) => (messages[i] & mask) === mask))
     return { wait: { ...w, messages, snap, gathered: w.gathered ?? t } }
   if (w.offer) {
-    const { departures, legs, barrier, time } = w.offer
-    if (t > m.commit + 1e-8) throw new Error('放行确认未赶上共同执行时刻')
+    const { departures, legs, barrier, time, commit } = w.offer
+    if (t >= commit) throw new Error('放行确认未赶上共同执行时刻')
     const update: Meeting = {
       ...m,
+      commit,
       departures,
       barrier,
       plannedAt: time,
@@ -441,16 +534,20 @@ function advanceMeeting(
     return { update, base }
   }
   try {
+    // All members are now stopped. The second flood runs on the same
+    // graph. A replacement discards both the offer and its confirmation.
+    const hops = Math.round((t - w.gathered!) / dt)
+    const commit = releaseBoundary(Math.round(t / dt) + hops)
     const legs = ids.map((id, j) => release(routes[id], ctx, snap[j]))
     const plan = solveSlots(
       legs,
       ctx,
       ids.map((i) => routes[i]),
-      m.commit,
+      commit,
       range,
     )
     if (plan) {
-      const departures = plan.shifts.map((v) => m.commit + v)
+      const departures = plan.shifts.map((v) => commit + v)
       const barrier = {
         ...m.barrier,
         release: plan.limiting.value,
@@ -467,7 +564,7 @@ function advanceMeeting(
           snap,
           gathered: w.gathered,
           messages: initial,
-          offer: { time: t, departures, legs, barrier },
+          offer: { time: t, commit, departures, legs, barrier },
         },
       }
     }
@@ -569,11 +666,24 @@ export function liveSimulation(cfg: Options, reuseRoutes?: Route[]) {
       }
     }
     if (k % 2 === 0) {
+      // A just-confirmed plan supersedes its previous hold. Only the
+      // participants and direct observers know it at this decision.
+      const revised = motions.reduce((bits, m, i) => (m === accepted[i] ? bits : bits | (1 << i)), 0)
+      if (revised)
+        frame.forEach((q, i) => {
+          heard[i] =
+            (heard[i] & ~revised) |
+            q.peers |
+            (1 << i) |
+            (motions[i].event?.acknowledgedAt === t ? memberBits(motions[i].event!.members) : 0)
+        })
       const edges = frame.map((q, i) => q.peers | (1 << i))
       const connected = new Set(components.flat())
       const checks = components.concat(frame.flatMap((_, i) => (connected.has(i) ? [] : [[i]])))
       nextReserve = []
-      for (const component of checks) {
+      const spatial = (i: number, j: number) => comparePosition(frame[i].p, frame[j].p)
+      for (const component of checks) component.sort(spatial)
+      for (const component of checks.sort((a, b) => spatial(a[0], b[0]))) {
         const recordCount = ledger.length,
           waitingCount = staged.length
         const existing = component.map((i) => motions[i])
@@ -632,8 +742,10 @@ export function liveSimulation(cfg: Options, reuseRoutes?: Route[]) {
             })
             if (defaults.every((s): s is Halt => !!s)) {
               const graph = stableEdges(active, frame, defaults, cfg.range)
-              const groups = componentsOf(graph)
-              for (const ids of groups) {
+              const groups = componentsOf(graph).map((ids) => ids.sort(spatial))
+              const brakes = motions.slice()
+              active.forEach((i, j) => (brakes[i] = hold(defaults[j], t)))
+              for (const ids of groups.sort((a, b) => spatial(a[0], b[0]))) {
                 const current = motions[ids[0]].event
                 if (current && ids.every((i) => motions[i].event === current)) continue
                 const local = prepared.pair.some((i) => ids.includes(i))
@@ -648,23 +760,28 @@ export function liveSimulation(cfg: Options, reuseRoutes?: Route[]) {
                   )
                 )
                   continue
-                const outcome = reserveGroup(
-                  ids,
-                  frame,
-                  motions,
-                  routes,
-                  t,
-                  ctx,
-                  cfg.range,
-                  local,
-                  component,
-                  ledger,
-                  graph,
-                )
+                const subset = affectedGroup(ids, graph, local, motions, brakes, heard, t, ctx, cfg.range)
+                const reserve = (group: number[]) =>
+                  reserveGroup(
+                    group,
+                    frame,
+                    motions,
+                    routes,
+                    t,
+                    ctx,
+                    cfg.range,
+                    local,
+                    component,
+                    ledger,
+                    graph,
+                    undefined,
+                    ids,
+                  )
+                const outcome = reserve(subset) ?? (subset.length < ids.length ? reserve(ids) : undefined)
                 if (!outcome) continue
                 ledger.push(outcome.event)
                 staged.push({ event: outcome.event })
-                ids.forEach((id, j) => install(id, outcome.base[j]))
+                outcome.ids.forEach((id, j) => install(id, outcome.base[j]))
               }
             }
           }
@@ -850,7 +967,7 @@ export function simulate(cfg: Options): Run {
     closestTime: live.closestTime,
   }
 }
-function interpolate(a: Sample[], b: Sample[], u: number) {
+export function interpolate(a: Sample[], b: Sample[], u: number) {
   if (u <= 0) return a
   if (u >= 1) return b
   return a.map((q, i) => ({

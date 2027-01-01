@@ -17,6 +17,10 @@ export function mix(a: Point, b: Point, u: number): Point {
 export function dist2(a: Point, b: Point) {
   return (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2
 }
+// Distinct centres in a valid snapshot give a total order without task IDs.
+export function comparePosition(a: Point, b: Point) {
+  return a.x - b.x || a.z - b.z || a.y - b.y
+}
 export function distanceXZ(a: Disc | Point, b: Disc | Point) {
   return Math.hypot(a.x - b.x, a.z - b.z)
 }

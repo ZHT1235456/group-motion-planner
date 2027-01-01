@@ -1,0 +1,393 @@
+/* Share the sheet, title bar, icon buttons and selection inks with the other tools. */
+#settings {
+  --vehicle-fill: #f6f7f5;
+  --unit: var(--mark);
+  --gap: clamp(10px, calc(3vh - 7px), 20px);
+  --row: clamp(43px, calc(4vh + 21px), 64px);
+}
+#settings:not(.show-limits) [data-action='back-settings'],
+#settings.show-limits .chapter > svg,
+#settings.show-limits kbd {
+  display: none;
+}
+#settings [data-action='back-settings'] {
+  margin-inline: -7px -4px;
+}
+#settings button:disabled {
+  cursor: default;
+  opacity: 0.32;
+  scale: none;
+}
+
+.fleet-options button,
+.parameter-row button {
+  font: 500 14px var(--mono);
+}
+
+/* The scene name and index echo the large map caption. */
+.scene-strip {
+  gap: 6px;
+}
+.scene-strip button {
+  display: block;
+}
+.scene-photo {
+  display: block;
+  height: clamp(65px, 8vh, 92px);
+  overflow: hidden;
+  background: var(--highlight);
+}
+.scene-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 53%;
+  filter: saturate(0.65);
+  opacity: 0.84;
+  transition:
+    transform 0.3s,
+    filter 0.22s,
+    opacity 0.22s;
+}
+.scene-strip button:is(:hover, :focus-visible, [aria-pressed='true']) img {
+  filter: none;
+  opacity: 1;
+}
+.scene-strip button:hover img {
+  transform: scale(1.05);
+}
+.scene-caption {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  height: 37px;
+  font: 400 17px/1.1 var(--serif);
+  letter-spacing: 0.02em;
+}
+.scene-caption small {
+  align-self: flex-start;
+  margin-top: 8px;
+  border-block: 1px solid;
+  padding-block: 1px;
+  font: 500 9px/1 var(--mono);
+}
+
+#encounter-title {
+  margin: var(--gap) 0 8px;
+}
+.encounter-options {
+  gap: 6px;
+}
+.encounter-options button {
+  height: clamp(40px, 5.8vh, 54px);
+  gap: 12px;
+  font: 500 14px var(--chinese);
+  letter-spacing: 0.03em;
+  --node-edge: #faf9f5;
+  background-color: #465e7b07;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.encounter-options svg {
+  width: 31%;
+  max-width: 54px;
+}
+.encounter-options [aria-pressed='true'] {
+  --node-edge: var(--highlight);
+}
+.population,
+.stepper,
+.stepper output,
+.parameter-row,
+.settings-footer {
+  display: flex;
+  align-items: center;
+}
+.population,
+.settings-footer {
+  justify-content: space-between;
+}
+.population {
+  margin: var(--gap) 0 8px;
+}
+:is(.population, .parameter-row) h3 {
+  margin: 0;
+  flex: none;
+}
+.stepper {
+  border: 1px solid var(--line);
+  background: #ffffff59;
+}
+.stepper button {
+  width: 33px;
+  height: 28px;
+  color: var(--selection);
+}
+.stepper button:enabled:hover,
+.settings-footer button:hover {
+  background: var(--highlight);
+}
+.stepper output {
+  min-width: 60px;
+  gap: 4px;
+  justify-content: center;
+  border-inline: 1px solid var(--line);
+}
+.stepper b {
+  font: 500 16px/1.2 var(--mono);
+}
+.stepper span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.fleet-options {
+  margin-bottom: var(--gap);
+}
+.fleet-options button {
+  flex-direction: column;
+  height: clamp(45px, 6.7vh, 60px);
+  gap: 5px;
+}
+.fleet-options svg {
+  height: 21px;
+  color: var(--mark);
+}
+.parameter-row {
+  border-top: 1px solid var(--line);
+  height: var(--row);
+  gap: 9px;
+}
+.parameter-row h3 {
+  width: max(98px, 29%);
+  white-space: nowrap;
+}
+.parameter-row .choices {
+  min-width: 0;
+  flex: 1;
+}
+.parameter-row button {
+  height: 34px;
+  gap: 6px;
+}
+.radius-options svg {
+  width: 22px;
+}
+.radius-options small {
+  font-size: 12px;
+  margin-left: 3px;
+}
+.limits {
+  width: 100%;
+  border-block: 1px solid var(--line);
+  height: var(--row);
+  font-size: 13px;
+  gap: 10px;
+  justify-content: flex-start;
+}
+.limits > svg {
+  color: var(--muted);
+}
+.limits:hover,
+.settings-footer button {
+  color: var(--selection);
+}
+#limits-art {
+  margin-left: auto;
+  display: flex;
+  width: clamp(62px, 7.4vh, 80px);
+  color: var(--mark);
+}
+#limits-art svg {
+  width: 100%;
+  stroke-width: 1.98;
+}
+.limits > svg:last-child {
+  transition: transform 0.2s;
+}
+.limits:hover > svg:last-child {
+  transform: translateX(2px);
+}
+.settings-footer {
+  margin-top: calc(var(--gap) * 0.6);
+  color: var(--muted);
+  font-size: 12px;
+}
+.settings-footer button {
+  height: 30px;
+  gap: 6px;
+  padding-inline: 6px;
+  margin-right: -6px;
+  font-size: 13px;
+}
+
+/* Use the same instrument drawing as the selected agent, printed in dark ink. */
+.limits-profile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: clamp(9px, 1.6vh, 16px) 0;
+  background:
+    linear-gradient(#465e7b0d 1px, transparent 1px) center/18px 18px,
+    linear-gradient(90deg, #465e7b0d 1px, transparent 1px) center/18px 18px,
+    #e5ebf257;
+  color: var(--selection);
+}
+.limits-profile svg {
+  width: clamp(132px, 21vh, 226px);
+}
+.limits-profile small {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  font: 500 11px var(--mono);
+  letter-spacing: 0.12em;
+}
+.limits-profile span {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  font-weight: 500;
+}
+#limits h3 {
+  color: var(--selection);
+  gap: 14px;
+  margin: var(--gap) 0 5px;
+}
+#limits h3::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+#limits dl {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+#limits dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: clamp(22px, 3.6vh, 37px);
+}
+#limits dd {
+  margin: 0;
+  color: var(--ink);
+  font:
+    500 13px Plex,
+    var(--chinese);
+}
+@media (max-width: 1500px) {
+  .scene-caption {
+    font-size: 15px;
+    height: 32px;
+  }
+  .parameter-row h3 {
+    width: 88px;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+  .radius-options button {
+    gap: 3px;
+    font-size: 13px;
+  }
+  .speed-options button {
+    font-size: 12px;
+  }
+  .encounter-options button {
+    font-size: 13px;
+    gap: 7px;
+  }
+  .settings-footer {
+    font-size: 11px;
+  }
+  .settings-footer button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1180px) {
+  .scene-caption {
+    font-size: 14px;
+  }
+  .parameter-row {
+    gap: 6px;
+  }
+  .speed-options,
+  .radius-options {
+    gap: 2px;
+  }
+  .radius-options svg {
+    width: 18px;
+  }
+  .radius-options small {
+    margin-left: 1px;
+    font-size: 11px;
+  }
+  .settings-footer button {
+    gap: 4px;
+  }
+}
+@media (max-height: 840px) {
+  .scene-caption {
+    height: 31px;
+  }
+  .parameter-row button {
+    height: 30px;
+  }
+}
+@media (max-height: 675px) {
+  #settings {
+    --gap: 8px;
+    --row: 40px;
+  }
+  .scene-photo {
+    height: 53px;
+  }
+  .scene-caption {
+    height: 27px;
+    font-size: 14px;
+  }
+  .scene-caption small {
+    margin-top: 5px;
+  }
+  .encounter-options button {
+    height: 35px;
+  }
+  .settings-footer {
+    margin-top: 3px;
+  }
+  .stepper button {
+    height: 25px;
+  }
+  #encounter-title,
+  .population {
+    margin-bottom: 5px;
+  }
+  .fleet-options button {
+    height: 43px;
+    gap: 2px;
+  }
+  .fleet-options svg {
+    height: 18px;
+  }
+  .limits-profile {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    padding: 8px 12px;
+  }
+  .limits-profile span {
+    padding-top: 16px;
+  }
+  .limits-profile svg {
+    width: 117px;
+  }
+  #limits h3 {
+    margin-bottom: 3px;
+  }
+  #limits dl,
+  #limits dd {
+    font-size: 12px;
+  }
+}

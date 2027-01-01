@@ -1,4 +1,8 @@
-param([string]$Executable = "src-tauri\target\release\motion-studio.exe")
+param(
+  [string]$Executable = "src-tauri\target\release\motion-studio.exe",
+  [ValidateSet('native-check', 'benchmark-webview', 'check-native-scenes')]
+  [string]$Suite = 'native-check'
+)
 $ErrorActionPreference = "Stop"
 $projectRoot = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
 $application = (Resolve-Path -LiteralPath (Join-Path $projectRoot $Executable)).Path
@@ -22,7 +26,7 @@ try {
   if (-not $file) { throw "The isolated app did not publish a test endpoint" }
   $port = Get-Content -LiteralPath $file.FullName -First 1
   if ($port -notmatch "^[0-9]+$") { throw "Invalid port" }
-  node "$PSScriptRoot\native-check.mjs" $port
+  node (Join-Path $PSScriptRoot ($Suite + '.mjs')) $port
   if ($LASTEXITCODE -ne 0) { throw "Desktop smoke test failed" }
   if (-not $appProcess.WaitForExit(7500)) { throw "Desktop close button did not exit the app" }
   Write-Output "PASS native exit"

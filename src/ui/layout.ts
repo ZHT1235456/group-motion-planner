@@ -1,4 +1,4 @@
-import { emblem, fieldMark } from './drawings'
+import { emblem, fieldMark, fleet, junctions, signal } from './drawings'
 import {
   Orbit,
   Layers,
@@ -25,7 +25,6 @@ import {
   Scan,
   Gauge,
   Users,
-  Check,
   NotebookTabs,
   ArrowRight,
   Network,
@@ -59,7 +58,6 @@ const icons = {
   top: Scan,
   speed: Gauge,
   users: Users,
-  check: Check,
   history: NotebookTabs,
   arrow: ArrowRight,
   group: Network,
@@ -92,14 +90,11 @@ export function icon(name: Icon, n = 19) {
 function button(action: string, ico: Icon, title: string, cls = '', n = 19) {
   return `<button class="ico ${cls}" type="button" data-action="${action}" data-hint="${title}" aria-label="${title}">${icon(ico, n)}</button>`
 }
-function block(title: string, content: string, id: Icon, key: string) {
+function block(title: string, content: string, id: Icon, key: string, back = '') {
   return `<section class="sheet" id="${id}" aria-label="${title}" hidden>
-   <div class="headline"><div class="chapter">${icon(id, 21)}<h2>${title}</h2></div><kbd>${key}</kbd>${button('dismiss', 'close', '关闭  Esc', 'small', 18)}</div>
+   <div class="headline"><div class="chapter">${back}${icon(id, 21)}<h2>${title}</h2></div><kbd>${key}</kbd>${button('dismiss', 'close', '关闭  Esc', 'small', 18)}</div>
    <div class="sheet-body">${content}</div>
  </section>`
-}
-function options(name: string, values: (number | string)[], unit: string, labels?: string[]) {
-  return `<div class="pills">${values.map((v, i) => `<button data-${name}="${v}">${labels ? labels[i] : v + unit}</button>`).join('')}</div>`
 }
 function layers() {
   const switches: [Icon, string][] = [
@@ -112,36 +107,71 @@ function layers() {
   return block(
     '显示图层',
     `<div class="list">${switches.map(([key, desc]) => `<button data-layer="${key}" role="switch" aria-checked="true">${icon(key, 17)}<span>${desc}</span><i></i></button>`).join('')}</div>
- <h3>通信连线</h3>
- ${options('links', ['auto', 'on', 'off'], '', ['协商时', '始终', '关闭'])}
+ <h3 id="links-title">通信连线</h3>
+ <div class="choices link-options" role="group" aria-labelledby="links-title">
+   <button data-links="auto">协商时</button>
+   <button data-links="on">始终</button>
+   <button data-links="off">关闭</button>
+ </div>
  <button data-action="hide" class="row-btn">${icon('hide', 17)}保持界面隐藏<kbd>H</kbd></button>`,
     'layers',
     'L',
   )
 }
 function settings() {
+  const scenes = modes.map((mode, i) => {
+    const { name } = specs[mode]
+    return `<button data-mode="${mode}" aria-label="${name}" aria-keyshortcuts="${i + 1}">
+      <span class="scene-photo"><img alt="" draggable="false" src="/scenes/${mode}.webp"></span>
+      <span class="scene-caption">${name}<small>0${i + 1}</small></span>
+    </button>`
+  })
+  const counts = [minAgents, 6, 8, 12, 16, maxAgents].map(
+    (n) => `<button data-count="${n}">${fleet(n)}${n}</button>`,
+  )
+  const radii = ranges.map(
+    (r, i) =>
+      `<button data-range="${r}" aria-label="${r} 米">${signal(i + 1)}<span>${r}<small>m</small></span></button>`,
+  )
+  const speeds = [0.5, 1, 1.5, 2, 4].map((rate) => `<button data-rate="${rate}">${rate}×</button>`)
   return block(
     '仿真设置',
-    `
-  <div class="thumbnails">${modes.map((mode) => `<button data-mode="${mode}"><div><img alt="" src="/scenes/${mode}.webp"><i>${icon('check', 12)}</i></div><span>${specs[mode].name}</span></button>`).join('')}</div>
-  <h3>交会方式</h3>
-  ${options('scenario', ['chain', 'single'], '', ['连续交会', '单点交汇'])}
+    `<div id="settings-form">
+  <div class="choices scene-strip" role="group" aria-label="仿真场景">${scenes.join('')}</div>
+  <h3 id="encounter-title">交会方式</h3>
+  <div class="choices encounter-options" role="group" aria-labelledby="encounter-title">
+    <button data-scenario="chain">${junctions(true)}连续交会</button>
+    <button data-scenario="single">${junctions(false)}单点交汇</button>
+  </div>
   <div class="population">
     <h3 id="count-title">智能体数量</h3>
     <div class="stepper" role="group" aria-labelledby="count-title">
-      <button type="button" data-delta="-1" aria-label="减少一个智能体">${icon('less', 15)}</button>
+      <button type="button" data-delta="-1" aria-label="减少一个智能体">${icon('less', 16)}</button>
       <output aria-label="当前数量"><b id="agent-count"></b><span id="agent-unit"></span></output>
-      <button type="button" data-delta="1" aria-label="增加一个智能体">${icon('more', 15)}</button>
+      <button type="button" data-delta="1" aria-label="增加一个智能体">${icon('more', 16)}</button>
     </div>
   </div>
-  ${options('count', [minAgents, 6, 8, 12, 16, maxAgents], '')}
-  <h3>感知与通信半径<span>米</span></h3>${options('range', ranges, '')}
-  <h3>仿真速率</h3>${options('rate', [0.5, 1, 1.5, 2, 4], '×')}
-  <details class="limits"><summary>${icon('speed', 16)}动力学与运动限制${icon('next', 16)}</summary><div id="limits"></div></details>
-  <div class="caption">除速率外，修改参数将重新开始本次仿真。</div>
-  <button data-action="default" class="row-btn">${icon('reset', 16)}恢复默认参数</button>`,
+  <div class="choices fleet-options" role="group" aria-labelledby="count-title">${counts.join('')}</div>
+  <div class="parameter-row">
+    <h3 id="range-title">感知与通信半径</h3>
+    <div class="choices radius-options" role="group" aria-labelledby="range-title">${radii.join('')}</div>
+  </div>
+  <div class="parameter-row">
+    <h3 id="speed-title">仿真速率</h3>
+    <div class="choices speed-options" role="group" aria-labelledby="speed-title">${speeds.join('')}</div>
+  </div>
+  <button class="limits" data-action="limits" aria-controls="limits">
+    ${icon('speed', 17)}动力学与运动限制<span id="limits-art"></span>${icon('next', 16)}
+  </button>
+  <div class="settings-footer">
+    <span>除速率外，修改参数将重启仿真</span>
+    <button data-action="default" aria-label="恢复默认参数">${icon('reset', 15)}恢复默认</button>
+  </div>
+  </div>
+  <div id="limits" hidden></div>`,
     'settings',
     'S',
+    button('back-settings', 'prev', '返回仿真设置  Esc', 'small', 21),
   )
 }
 function history() {
@@ -195,7 +225,7 @@ export function markup(native: boolean) {
  <header>
   <div class="brand">
     <div class="trademark">${emblem}<img src="/mark.svg" alt=""></div>
-    <div><h1>分布式多智能体运动规划</h1><div class="readout"><i></i><span id="run-state"></span><span id="rate"></span><b></b><span id="scenario"></span></div></div>
+    <div><h1>多智能体分组运动规划</h1><div class="readout"><i></i><span id="run-state"></span><span id="rate"></span><b></b><span id="scenario"></span></div></div>
   </div>
   <div class="session">
    ${button('play', 'pause', '暂停仿真  空格', '', 17)}

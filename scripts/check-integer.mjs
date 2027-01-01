@@ -6,11 +6,16 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-const source = resolve(process.argv[3] || fileURLToPath(new URL('../', import.meta.url)))
+const desktop = process.argv[3] === '--wasm'
+const source = resolve(
+  (desktop ? undefined : process.argv[3]) || fileURLToPath(new URL('../', import.meta.url)),
+)
 const target = resolve(process.argv[2] || '.qa/integer')
 const version = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8')).version
 const src = existsSync(join(source, 'src', 'simulation')) ? join(source, 'src') : source
-const { liveSimulation, dt } = await import(pathToFileURL(join(src, 'simulation', 'planner.ts')).href)
+const { liveSimulation, dt } = desktop
+  ? { liveSimulation: (await import('./engine-adapter.mjs')).liveEngine, dt: 0.05 }
+  : await import(pathToFileURL(join(src, 'simulation', 'planner.ts')).href)
 assert.equal(dt, 0.05)
 const S = 2n ** 36n,
   K = 8640000n,
@@ -190,7 +195,17 @@ csv('bounds', Object.keys(rows[0]), rows)
 csv('negative', ['mode', 'scenario', 'count', 'range', 'step', 'i', 'j', 'highestUpperUnits'], failures)
 writeFileSync(
   join(target, 'report.json'),
-  JSON.stringify({ version, scale: S.toString(), unit: unit.toString(), summary }, null, 2) + '\n',
+  JSON.stringify(
+    {
+      version,
+      engine: desktop ? 'rust-wasm' : 'typescript',
+      scale: S.toString(),
+      unit: unit.toString(),
+      summary,
+    },
+    null,
+    2,
+  ) + '\n',
 )
 console.log(
   'PASS all integer enclosures',

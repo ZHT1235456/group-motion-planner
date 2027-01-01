@@ -1,5 +1,6 @@
 import { specs } from '../src/simulation/scenes.ts'
 import { measureModel } from './model-check.mjs'
+import { checkSettings } from './settings-check.mjs'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -45,7 +46,10 @@ const state = () =>
     memory: studio.stage.renderer.info.memory,
   }))
 try {
-  await page.goto('http://127.0.0.1:1420/', { waitUntil: 'domcontentloaded', timeout: 30000 })
+  await page.goto(process.env.STUDIO_URL || 'http://127.0.0.1:1420/', {
+    waitUntil: 'domcontentloaded',
+    timeout: 30000,
+  })
   await wait(() => window.studio?.time > 0 && !document.getElementById('splash'))
   console.log('Start', await state())
   assert.equal(await page.evaluate(() => studio.run.cfg.scenario), 'chain')
@@ -76,6 +80,10 @@ try {
     0,
   )
   assert.equal(await page.locator('#settings [data-mode]').count(), 3)
+  const frozen = await state()
+  await checkSettings(page)
+  assert.equal((await state()).time, frozen.time)
+  assert.equal((await state()).playing, false)
   await click('reset')
   await wait(() => studio.playing && studio.time > 0 && studio.time < 2)
   await press('Space')
@@ -106,7 +114,7 @@ try {
   await press('Space')
   await wait(() => !studio.playing)
   await page.evaluate(() => {
-    studio.jump(5.7)
+    studio.jump(4.8)
     studio.select(0)
     studio.draw()
   })
@@ -121,7 +129,7 @@ try {
   await page.mouse.move(439, 307)
   await wait(() => getComputedStyle(document.querySelector('#app')).opacity === '1')
   assert.equal((await state()).time, paused)
-  assert.equal(await page.locator('#agent-data div:nth-child(3) span').textContent(), '4 / 6')
+  assert.equal(await page.locator('#agent-data div:nth-child(3) span').textContent(), '3 / 6')
   await wait(() => document.querySelector('.contact button:not([hidden])'))
   await page.locator('.contact button:visible').first().click()
   await wait(() => !document.querySelector('#history').hidden)
@@ -130,13 +138,13 @@ try {
     [0, 0, '', 1],
     [3.09, 0, '', 1],
     [3.1, 1, '减速中', 2],
-    [5, 1, '协商中', 2],
-    [5.7, 1, '协商中', 4],
-    [7, 1, '分批通行', 4],
-    [9, 1, '已放行', 4],
-    [16, 2, '协商中', 6],
+    [4.8, 1, '协商中', 3],
+    [4.85, 1, '协商中', 3],
+    [5, 1, '分批通行', 3],
+    [7, 1, '已放行', 3],
+    [14.1, 2, '协商中', 6],
     [19, 2, '已放行', 6],
-    [26, 3, '协商中', 6],
+    [22.9, 3, '协商中', 6],
     [30, 3, '已放行', 6],
   ]) {
     await page.evaluate((t) => {
@@ -149,9 +157,9 @@ try {
     if (n) assert.equal(await page.locator('.meeting:first-child .record-row span').textContent(), status)
     if (memory)
       assert.equal(await page.locator('#agent-data div:nth-child(3) span').textContent(), memory + ' / 6')
-    if (t === 5) assert.equal(await page.locator('.meeting .batch').count(), 0)
-    if (t === 7) assert.equal(await page.locator('.meeting .batch').count(), 2)
-    if (t === 26) await capture('check-interactions')
+    if (t === 4.85) assert.equal(await page.locator('.meeting .batch').count(), 0)
+    if (t === 5) assert.equal(await page.locator('.meeting .batch').count(), 2)
+    if (t === 22.9) await capture('check-interactions')
   }
   assert.deepEqual(await page.locator('.record-row small').allTextContents(), [
     '东侧路口',
@@ -239,26 +247,17 @@ try {
   await press('Escape')
   await page.evaluate(() => {
     studio.play(false)
-    studio.jump(25.5)
+    studio.jump(24.8)
     studio.select(2)
     studio.draw()
   })
   await wait(() => !!document.querySelector('.contact button:not([hidden])'))
-  assert.equal(await page.locator('#activity').textContent(), '8 辆协商中')
+  assert.equal(await page.locator('#activity').textContent(), '6 辆协商中')
   assert.ok(
     await page.evaluate(() => studio.frame.slice(14).every((q) => q.phase === 'travel' && q.speed > 0)),
   )
   const dense = page.locator('.contact button:visible').first()
-  assert.deepEqual(await dense.locator('i').allTextContents(), [
-    '03',
-    '04',
-    '06',
-    '07',
-    '08',
-    '12',
-    '13',
-    '14',
-  ])
+  assert.deepEqual(await dense.locator('i').allTextContents(), ['03', '04', '07', '08', '13', '14'])
   assert.ok(
     await dense.evaluate((el) => {
       const box = el.getBoundingClientRect()
@@ -271,11 +270,15 @@ try {
         })
       )
     }),
-    'Local eight-member callout must fit the paper background',
+    'Reduced group must fit the callout',
   )
   await capture('check-twenty')
   await dense.click()
-  await wait(() => document.querySelectorAll('.meeting:first-child [data-person]').length === 8)
+  await wait(() => document.querySelectorAll('.meeting:first-child [data-person]').length === 6)
+  const reduced = page.locator('.meeting:first-child .handoff')
+  await reduced.locator('summary').click()
+  assert.match(await reduced.innerText(), /实际入组 \/ 通信候选[\s\S]*6 \/ 10/)
+  await reduced.locator('summary').click()
   assert.equal(await page.locator('.meeting').count(), 3)
   assert.equal(await page.locator('.meeting.updated').count(), 1)
   assert.deepEqual(
@@ -300,7 +303,7 @@ try {
   await wait(() => studio.stage.cameraMode === 'follow' && !studio.stage.moving)
   await press('f')
   await press('s')
-  console.log('PASS 20 cars, live counter, eight-member callout, superseded plan and follow #20')
+  console.log('PASS 20 cars, six of ten candidates, eight-member record, superseded plan and follow #20')
   await page.locator('[data-scenario=chain]').click()
   await wait(() => studio.run.cfg.scenario === 'chain' && studio.stage.chain)
   assert.equal(await page.locator('#scenario').textContent(), '连续交会')

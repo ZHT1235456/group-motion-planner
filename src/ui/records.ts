@@ -130,10 +130,13 @@ function handoff(m: Meeting, events: Meeting[], selected: number, committed: boo
     m.trigger
   ]
   const c = m.barrier
+  const omitted = m.candidates.filter((id) => !m.members.includes(id))
+  const waiting = committed ? (m.commit - m.acknowledgedAt!).toFixed(2) : ''
   const release = committed
     ? `
     <div>状态交换<span>${m.hops} 跳 · ${(m.hops * physicsStep).toFixed(2)} s</span></div>
     <div>停稳重算 / 全组确认<span>${m.plannedAt!.toFixed(2)} / ${m.acknowledgedAt!.toFixed(2)} s</span></div>
+    <div>确认至首批放行<span>${waiting} s</span></div>
     ${c.stopRejected ? '<div>停车复核筛除时差<span>' + c.stopRejected + ' 组</span></div>' : ''}
     <div>放行段最小余量<span>${c.release.toFixed(3)} m</span></div>
     <div>对应成员与时刻<span>${c.pair.map((i) => ids[i]).join('·')} / ${c.time.toFixed(2)} s</span></div>
@@ -144,6 +147,8 @@ function handoff(m: Meeting, events: Meeting[], selected: number, committed: boo
    <summary>${groups.size ? '计划接替' : '制动计划'}${icon('next', 12)}</summary>
    ${previous}
    <div>组队原因<span>${reason}</span></div>
+   <div>触发成员<span>${m.warning.map((i) => ids[i]).join(' · ')}</span></div>
+   ${omitted.length ? `<div title="本轮未参与的成员为 ${omitted.map((i) => ids[i]).join('、')} 号">实际入组 / 通信候选<span>${m.members.length} / ${m.candidates.length}</span></div>` : ''}
    <div>最迟收到停车通知<span>${(Math.max(...m.notice) - m.time).toFixed(2)} s</span></div>
    <div>预计全组停稳用时<span>${(m.stop - m.time).toFixed(2)} s</span></div>
    <div>制动段预计最小净距<span>${m.brakeGap.toFixed(3)} m</span></div>

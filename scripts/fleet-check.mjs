@@ -133,7 +133,7 @@ try {
       assert.ok(active.negotiating > 0 && active.negotiating < maxAgents)
       assert.ok(active.travelling > 0)
       assert.ok(!active.clipped && !active.cardOverlaps)
-      if (scenario === 'chain' && mode === 'sea') assert.equal(active.negotiating, 8)
+      if (scenario === 'chain' && mode === 'sea') assert.equal(active.negotiating, 3)
       await page.keyboard.press('BracketLeft')
       await wait(() => studio.stage.focus === 19)
       await page.keyboard.press('f')

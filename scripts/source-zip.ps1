@@ -1,21 +1,19 @@
-# Run after npm run distribute in PowerShell 7.
+# Optional developer archive, independent of the portable executable.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
 $meta = Get-Content -LiteralPath (Join-Path $root 'src-tauri\tauri.conf.json') -Encoding UTF8 -Raw | ConvertFrom-Json
-$release = Join-Path (Split-Path -Path $root -Parent) '发布'
-if (-not (Test-Path -LiteralPath $release -PathType Container)) {
-  throw 'Run npm run distribute before archiving.'
-}
+$release = Join-Path $root '.qa\archives'
+$null = New-Item -ItemType Directory -Path $release -Force
 $sourceFiles = @(
   foreach ($leaf in @(
     'index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts',
-    '.gitignore', '.prettierrc.json', 'README.md', '使用说明.md', '局部重规划的控制障碍函数与安全交接.pdf', 'THIRD-PARTY-NOTICES.txt',
+    '.gitignore', '.prettierrc.json', 'README.md',
     'src-tauri\Cargo.toml', 'src-tauri\Cargo.lock', 'src-tauri\build.rs', 'src-tauri\tauri.conf.json'
   )) {
     Get-Item -LiteralPath (Join-Path $root $leaf) -Force
   }
-  foreach ($tree in @('src', 'public', 'scripts', 'src-tauri\src', 'src-tauri\icons', 'src-tauri\capabilities')) {
+  foreach ($tree in @('src', 'public', 'scripts', 'docs', 'src-tauri\src', 'src-tauri\planner', 'src-tauri\icons', 'src-tauri\capabilities')) {
     Get-ChildItem -LiteralPath (Join-Path $root $tree) -File -Recurse -Force
   }
 ) | Sort-Object -Property FullName
@@ -54,11 +52,6 @@ try {
 Copy-Item -LiteralPath $temp -Destination $zipPath -Force
 if ((Get-FileHash -LiteralPath $temp).Hash -ne (Get-FileHash -LiteralPath $zipPath).Hash) { throw 'ZIP copy mismatch.' }
 Remove-Item -LiteralPath $temp
-$records = foreach ($name in @(
-  ($meta.productName + '.exe'), ($meta.productName + '_' + $meta.version + '_x64-安装.exe'),
-  $base, '使用说明.md', '局部重规划的控制障碍函数与安全交接.pdf', 'THIRD-PARTY-NOTICES.txt'
-)) {
-  (Get-FileHash -LiteralPath (Join-Path $release $name) -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $name
-}
-[IO.File]::WriteAllText((Join-Path $release 'SHA256SUMS.txt'), ($records -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
-Write-Output "Verified all $($manifest.Count) entries and release ZIP: $zipPath"
+$hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText($zipPath + '.sha256', $hash + '  ' + $base + "`n", [Text.UTF8Encoding]::new($false))
+Write-Output "Verified all $($manifest.Count) source files in $zipPath"

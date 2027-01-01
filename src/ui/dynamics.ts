@@ -2,9 +2,10 @@ import type { Mode, Spec } from '../simulation/scenes.ts'
 import type { Body } from '../simulation/body.ts'
 import type { Sample } from '../simulation/planner.ts'
 import { barriers, gain, reserve, physicsStep } from '../simulation/barrier.ts'
-import { ids } from '../simulation/scenes.ts'
+import { ids, specs } from '../simulation/scenes.ts'
 import { norm } from '../simulation/curve.ts'
 import { constraints } from '../simulation/constraints.ts'
+import { elevation } from './drawings'
 
 const degrees = 180 / Math.PI
 const models = {
@@ -61,7 +62,6 @@ export class DynamicsDisplay {
     const order = barriers[mode].order === 2 ? '二阶 HOCBF' : '三阶 HOCBF'
     this.screen.querySelector('small')!.textContent = order
     const rows = [
-      ['动力学模型', models[mode]],
       ['包络半径', spec.radius.toFixed(2) + ' m'],
       ['参考巡航速度', spec.topSpeed.toFixed(2) + ' m/s'],
       ['沿线变速上限', spec.accel.toFixed(2) + ' m/s²'],
@@ -86,15 +86,21 @@ export class DynamicsDisplay {
         ['比推力变化率上限', forest.jerk.toFixed(2) + ' m/s³'],
         ['推力轴转速上限', forest.axisRate.toFixed(2) + ' rad/s'],
       )
-    rows.push(
+    const safety = [
       ['连续运动约束', order],
       ['采样端点复核', '投影 DCBF'],
       ['外缘预留净距', reserve.toFixed(2) + ' m'],
       ['检查步长 / 增益', physicsStep.toFixed(2) + ' s / ' + gain + ' s⁻¹'],
-    )
-    document.getElementById('limits')!.innerHTML = rows
-      .map(([key, value]) => '<div>' + key + '<span>' + value + '</span></div>')
-      .join('')
+    ]
+    const table = (items: string[][]) =>
+      items.map(([key, value]) => `<div><dt>${key}</dt><dd>${value}</dd></div>`).join('')
+    document.getElementById('limits')!.innerHTML = `
+      <div class="limits-profile">
+        <small>${specs[mode].code}</small>${elevation(mode)}
+        <span>${models[mode]}</span>
+      </div>
+      <h3>运动参数</h3><dl>${table(rows)}</dl>
+      <h3>安全约束</h3><dl>${table(safety)}</dl>`
   }
   update(q: Sample, time: number) {
     const peer = q.barrierPeer

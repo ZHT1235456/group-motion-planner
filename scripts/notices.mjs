@@ -55,7 +55,7 @@ for (const pkg of meta.packages) {
   add(pkg.name, pkg.version, pkg.license, src, dir, files)
 }
 const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version
-const title = '分布式多智能体运动规划 ' + version + '  ·  Third-party notices'
+const title = '多智能体分组运动规划 ' + version + '  ·  Third-party notices'
 const textureNotice = [
   'Surface textures from Poly Haven, CC0 1.0 Universal',
   'https://polyhaven.com/license',
@@ -79,5 +79,5 @@ const result =
   '\n\n' +
   [...texts.entries()].map(([text, id]) => '========== [' + id + '] ==========\n\n' + text).join('\n\n') +
   '\n'
-fs.writeFileSync('THIRD-PARTY-NOTICES.txt', result, 'utf8')
+fs.writeFileSync('docs/THIRD-PARTY-NOTICES.txt', result, 'utf8')
 console.log(table.length + ' dependencies, ' + texts.size + ' local notice texts')

@@ -1,6 +1,6 @@
 import { waiting } from './body.ts'
 import { resume } from './motion.ts'
-import { dist2 } from './scenes.ts'
+import { comparePosition, dist2 } from './scenes.ts'
 import { stopOptions, chooseStops, stopPair, unseenStop, maxBrakeVariants } from './stops.ts'
 import type { Halt } from './stops.ts'
 import type { Leg, Body } from './body.ts'
@@ -207,6 +207,25 @@ function releaseGuard(
 }
 
 export function solveSlots(legs: Leg[], ctx: Context, routes: Route[], commit: number, range?: number) {
+  // Canonicalise the entire search, including the brake guard and its
+  // conflict witnesses. Only the public result uses the caller's order.
+  const starts = legs.map((leg) => leg.at(0).p)
+  const ids = legs.map((_, i) => i).sort((a, b) => comparePosition(starts[a], starts[b]))
+  const plan = schedule(
+    ids.map((i) => legs[i]),
+    ctx,
+    ids.map((i) => routes[i]),
+    commit,
+    range,
+  )
+  if (!plan) return
+  const shifts = new Array<number>(ids.length)
+  ids.forEach((id, i) => (shifts[id] = plan.shifts[i]))
+  const { first, second } = plan.limiting
+  return { ...plan, shifts, limiting: { ...plan.limiting, first: ids[first], second: ids[second] } }
+}
+
+function schedule(legs: Leg[], ctx: Context, routes: Route[], commit: number, range?: number) {
   const tracks: Point[][] = []
   const paths: Body[][] = []
   for (let i = 0; i < legs.length; i++) {
@@ -222,13 +241,8 @@ export function solveSlots(legs: Leg[], ctx: Context, routes: Route[], commit: n
     order = legs.map((_, i) => i)
   const orders: number[][] = []
   const seen = new Set<string>()
-  // Try multiple deterministic priority orders, retaining the earliest
-  // finishing valid local schedule. No information from outsiders is used.
-  for (const list of [
-    order,
-    [...order].reverse(),
-    [...order].sort((a, b) => legs[b].duration - legs[a].duration),
-  ]) {
+  const longest = order.slice().sort((a, b) => legs[b].duration - legs[a].duration)
+  for (const list of [order, [...order].reverse(), longest, [...longest].reverse()]) {
     for (let k = 0; k < n; k++) {
       const trial = list.slice(k).concat(list.slice(0, k))
       const signature = trial.join(',')
@@ -239,12 +253,14 @@ export function solveSlots(legs: Leg[], ctx: Context, routes: Route[], commit: n
     }
   }
   const check = range === undefined ? null : releaseGuard(legs, paths, ctx, routes, commit, range)
-  const excluded = new Set<string>()
-  const key = (i: number, j: number, d: number) => (i < j ? [i, j, d].join(':') : [j, i, -d].join(':'))
+  // Pair and signed slot offset fit exactly in an integer. Do not allocate
+  // a string for every compatibility query in the inner priority search.
+  const excluded = new Set<number>()
+  const key = (i: number, j: number, d: number) =>
+    (i < j ? i * n + j : j * n + i) * (2 * lastSlot + 1) + lastSlot + (i < j ? d : -d)
   function search(refined: boolean) {
     const screen = pairScreen(paths, barriers[ctx.mode], refined)
-    function earliest(i: number, slots: number[], placed: number[], count: number) {
-      let wait = 0
+    function earliest(i: number, slots: number[], placed: number[], count: number, wait = 0) {
       retry: while (wait <= lastSlot) {
         for (let u = 0; u < count; u++) {
           const j = placed[u]
@@ -255,7 +271,10 @@ export function solveSlots(legs: Leg[], ctx: Context, routes: Route[], commit: n
           }
           // A failed derivative bound certifies no adjacent offset. Advance
           // exactly one slot, unlike the geometric exclusion intervals.
-          if (excluded.has(key(i, j, wait - slots[j])) || !screen.allows(i, j, wait - slots[j])) {
+          if (
+            (excluded.size && excluded.has(key(i, j, wait - slots[j]))) ||
+            !screen.allows(i, j, wait - slots[j])
+          ) {
             wait++
             continue retry
           }
@@ -265,55 +284,85 @@ export function solveSlots(legs: Leg[], ctx: Context, routes: Route[], commit: n
       return -1
     }
     for (let attempt = 0; attempt <= 96; attempt++) {
-      let best = Infinity,
-        selected: number[] | null = null
-      for (const trial of orders) {
+      let best = Infinity
+      let selected: number[] | undefined
+      let priority: number[] | undefined
+      function evaluate(trial: number[]) {
         const offsets = new Array<number>(n).fill(0)
         let cost = 0,
-          duration = 0,
-          ok = true
+          duration = 0
         for (let k = 0; k < n; k++) {
           const i = trial[k]
           const delay = earliest(i, offsets, trial, k)
-          if (delay < 0) {
-            ok = false
-            break
-          }
+          if (delay < 0) return
           offsets[i] = delay
-          cost += delay * slotSeconds
+          cost += delay
           duration = Math.max(duration, legs[i].duration + delay * slotSeconds)
-          if (duration + 0.03 * cost >= best) {
-            ok = false
-            break
-          }
+          if (duration + 0.03 * cost * slotSeconds >= best) return
         }
-        if (ok) {
-          best = duration + 0.03 * cost
-          selected = offsets
-        }
+        best = duration + 0.03 * cost * slotSeconds
+        selected = offsets
+        priority = trial
       }
-      // A cyclic priority sweep can miss a valid ordering at a narrow channel.
-      // Backtrack over the next member to release, sharing the same pair cache.
-      if (!selected) {
+      for (const trial of orders) evaluate(trial)
+      // A feasible cyclic order need not minimise the cost. Try moving one
+      // member in the best order, keeping the pair cache for this snapshot.
+      for (let pass = 0; n > 3 && priority && pass < 2; pass++) {
+        const seed: number[] = priority
+        for (let i = 0; i < n; i++)
+          for (let j = 0; j < n; j++) {
+            if (i === j) continue
+            const candidate = seed.slice()
+            candidate.splice(j, 0, candidate.splice(i, 1)[0])
+            evaluate(candidate)
+          }
+        if (seed === priority) break
+      }
+      // Search beyond the seed even when it is feasible. Once a prefix
+      // is fixed, adding members can only delay each remaining first slot.
+      // Equivalent prefixes share a key. A finite budget limits large groups.
+      if (n > 3 || !selected) {
         const partial = new Array<number>(n).fill(-1)
         const placed: number[] = []
-        let budget = 4096
-        function tryOrder(): boolean {
-          if (--budget < 0) return false
-          if (placed.length === n) return true
-          for (let i = 0; i < n; i++) {
+        const visited = new Set<string>()
+        const budget = n <= 8 || !selected ? 4096 : 768
+        function improve(cost: number, duration: number, earliestParent: number[]) {
+          if (visited.size >= budget) return
+          const state = partial.join(',')
+          if (visited.has(state)) return
+          visited.add(state)
+          let lowerCost = cost,
+            lowerTime = duration
+          const floor = new Array<number>(n)
+          for (const i of longest) {
             if (partial[i] >= 0) continue
-            const delay = earliest(i, partial, placed, placed.length)
-            if (delay < 0) continue
+            const delay = earliest(i, partial, placed, placed.length, earliestParent[i])
+            if (delay < 0) return
+            floor[i] = delay
+            lowerCost += delay
+            lowerTime = Math.max(lowerTime, legs[i].duration + delay * slotSeconds)
+            if (lowerTime + 0.03 * lowerCost * slotSeconds >= best) return
+          }
+          if (placed.length === n) {
+            const score = duration + 0.03 * cost * slotSeconds
+            if (score < best) {
+              best = score
+              selected = partial.slice()
+            }
+            return
+          }
+          for (const i of longest) {
+            if (partial[i] >= 0) continue
+            const delay = floor[i]
             partial[i] = delay
             placed.push(i)
-            if (tryOrder()) return true
+            improve(cost + delay, Math.max(duration, legs[i].duration + delay * slotSeconds), floor)
             placed.pop()
             partial[i] = -1
+            if (visited.size >= budget || lowerTime + 0.03 * lowerCost * slotSeconds >= best) break
           }
-          return false
         }
-        if (tryOrder()) selected = partial
+        improve(0, 0, new Array(n).fill(0))
       }
       if (!selected) return
       const blocked = check?.(selected)

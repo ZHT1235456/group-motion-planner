@@ -1,4 +1,4 @@
-分布式多智能体运动规划 1.5.0  ·  Third-party notices
+多智能体分组运动规划 1.8.0  ·  Third-party notices
 
 Includes the front-end runtime packages, bundled fonts and icons, and the Cargo dependency inventory for the Windows target (including build dependencies).
 The package source URLs refer to the unmodified upstream versions. Licence identifiers and texts retain their upstream wording.

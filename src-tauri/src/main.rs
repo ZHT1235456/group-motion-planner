@@ -3,5 +3,5 @@
 fn main() {
     tauri::Builder::default()
         .run(tauri::generate_context!())
-        .expect("无法启动分布式多智能体运动规划");
+        .expect("无法启动多智能体分组运动规划");
 }
