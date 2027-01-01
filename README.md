@@ -1,10 +1,10 @@
-# 分布式多智能体运动规划模拟软件
+# 多智能体分组运动规划
 
 Windows x64 · 1.6.0。基于 Three.js、Vite、TypeScript 和 Tauri 2 的 Windows 三维实时仿真桌面应用。场景和载具使用 Three.js 程序建模，配合本地 PBR 材质与采样贴图。
 
 - **仓库主页**：<https://github.com/ZHT1235456/distributed-motion-studio>
 - **软件下载（GitHub Releases）**：<https://github.com/ZHT1235456/distributed-motion-studio/releases>
-- **技术文档（中文 LaTeX / PDF）**：[分布式多智能体运动规划模拟软件.pdf](docs/分布式多智能体运动规划模拟软件.pdf)（源码见 [docs/分布式多智能体运动规划模拟软件.tex](docs/分布式多智能体运动规划模拟软件.tex)）
+- **技术文档（中文 LaTeX / PDF）**：[多智能体分组运动规划.pdf](docs/多智能体分组运动规划.pdf)（源码见 [docs/多智能体分组运动规划.tex](docs/多智能体分组运动规划.tex)）
 - **操作与建模说明**：[使用说明.md](使用说明.md) ｜ **理论证明稿（1.5.0）**：[局部重规划的控制障碍函数与安全交接.pdf](局部重规划的控制障碍函数与安全交接.pdf)
 
 全队同时从静止起步。默认采用连续交会，按 **G** 查看每次触发的位置、成员、屏障核验和放行批次，按 **F** 跟随个体。按 **S** 可切换交会方式、感知/通信半径（14 / 18 / 22 米）或修改智能体数量（三个场景均可逐个选择 4 至 20，默认 6）。
