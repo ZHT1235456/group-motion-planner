@@ -54,12 +54,12 @@
 \ctexset{
   section = {
     format = \large\bfseries\color{navy},
-    beforeskip = 10pt,
+    beforeskip = 9pt,
     afterskip = 4pt,
   },
   subsection = {
     format = \normalsize\bfseries\color{teal},
-    beforeskip = 7pt,
+    beforeskip = 6pt,
     afterskip = 3pt,
   }
 }
@@ -75,7 +75,7 @@
 
 % ---- 标题区 ----
 \begin{center}
-  {\LARGE\bfseries\color{navy} 多智能体分组运动规划}\\[6pt]
+  {\LARGE\bfseries\color{navy} 多智能体分组运动规划}\\[5pt]
   {\normalsize 朱华天}\\[3pt]
   {\small\color{slate} 2026年12月31日}\\[3pt]
   {\small\color{navy}\textbf{GitHub 仓库：}\href{https://github.com/ZHT1235456/distributed-motion-studio}{\texttt{https://github.com/ZHT1235456/distributed-motion-studio}}}
@@ -87,7 +87,7 @@
 \begin{tikzpicture}
   \node[fill=softblue, draw=navy!30, line width=0.6pt, rounded corners=3pt,
         text width=\dimexpr\textwidth-18pt\relax, inner sep=8pt, align=justify] (abs) {%
-    \small\textbf{\color{navy} 摘要：}本文介绍\textbf{多智能体分组运动规划}模拟软件（v1.6.0，Windows x64 桌面应用）的研究背景、规划算法与仿真验证结果。软件基于 Three.js、TypeScript、Vite 与 Tauri 2 开发，内置\textbf{乡村公路（无人车）}、\textbf{近海礁群（无人船）}与\textbf{丛林穿梭（四旋翼无人机）}三个三维场景，支持 4 至 20 个智能体在有限感知与通信半径下从静止同时起步、按需组建临时协商组、经多跳状态交换与确认后分批安全通行。算法方面，软件采用二阶/三阶高阶控制障碍函数（HOCBF）与离散时间屏障条件（DCBF）核验成员间避碰安全，通过制动期稳定通信子图保证组内连通性，并结合相对时差剪枝加速组内放行搜索。在 306 组内置任务（共 3,672 个智能体实例）的回归测试与定点数大整数独立复核中，所有成员均顺利抵达目标，25,380,309 个成员对时间段内未出现负的最高阶屏障下界，同步直线插值最小外缘净距大于 0.443\,m，且任意协商期间始终有组外成员继续自主运动。
+    \small\textbf{\color{navy} 摘要：}本文介绍\textbf{多智能体分组运动规划}模拟软件（v1.6.0，Windows x64 桌面应用）的研究背景、分场景仿真过程、核心算法与数值验证结果。软件基于 Three.js、TypeScript、Vite 与 Tauri 2 开发，内置\textbf{乡村公路（无人车）}、\textbf{近海礁群（无人船）}与\textbf{丛林穿梭（四旋翼无人机）}三个三维场景，支持 4 至 20 个智能体在有限感知与通信半径下从静止同时起步、按需组建临时协商组、经多跳状态交换与确认后分批安全通行。算法方面，软件采用二阶/三阶高阶控制障碍函数（HOCBF）与离散时间屏障条件（DCBF）核验成员间避碰安全，通过制动期稳定通信子图保证组内连通性，并结合相对时差剪枝加速组内放行搜索。在 306 组内置任务（共 3,672 个智能体实例）的回归测试与定点数大整数独立复核中，所有成员均顺利抵达目标，25,380,309 个成员对时间段内未出现负的最高阶屏障下界，同步直线插值最小外缘净距大于 0.443\,m，且任意协商期间始终有组外成员继续自主运动。
   };
   \fill[navy] (abs.north west) rectangle ([xshift=3pt]abs.south west);
 \end{tikzpicture}
@@ -102,52 +102,89 @@
 
 这两个反例说明，在有限通信条件下，规划设计需要把通信半径、制动距离与局部协商范围结合起来考虑，同时避免各成员重复求解同一个联合问题。基于此，本软件采用\textbf{按需分组的局部协调方式}：\textbf{全队从静止同时起步，无冲突时各自沿预定路径独立行进；仅当通信半径内预测到冲突或触发屏障预警时，才由制动期间能保持连通的邻近成员组建临时小组，停车交换状态并统一确定放行次序后分批通过，组外成员不受牵连、继续自主前进。}
 
-为了在三维连续空间中直观观察并逐项核验这套分组协调机制，我们编写了\textbf{多智能体分组运动规划}模拟软件。场景模型、表面贴图、字体与规划代码全部打包在本地，双击即可离线运行，无需额外配置服务器。图~\ref{fig:splash-settings} 给出了软件启动画面与参数设置面板。
+为了在三维连续空间中直观观察并逐项核验这套分组协调机制，我们编写了\textbf{多智能体分组运动规划}模拟软件。场景模型、表面贴图、字体与规划代码全部打包在本地，双击即可离线运行，无需额外配置服务器。软件支持在线切换三类场景、连续交会/单点交汇模式、4--20 智能体数量、14/18/22\,m 通信半径及 0.5$\times$--4$\times$ 仿真速率。
 
-\begin{figure}[htbp]
-  \centering
-  \begin{subfigure}[b]{0.49\textwidth}
-    \centering
-    \includegraphics[width=\textwidth,height=4.6cm,keepaspectratio]{images/00-splash.jpg}
-    \caption{软件启动界面与多智能体轨迹标识}
-  \end{subfigure}\hfill
-  \begin{subfigure}[b]{0.49\textwidth}
-    \centering
-    \includegraphics[width=\textwidth,height=4.6cm,keepaspectratio]{images/10-settings.jpg}
-    \caption{仿真设置面板（场景、交会方式、数量 4--20 与通信半径）}
-  \end{subfigure}
-  \caption{软件启动界面与参数设置面板：可在线切换连续交会/单点交汇模式、14/18/22\,m 通信半径及 0.5$\times$--4$\times$ 仿真倍速。}
-  \label{fig:splash-settings}
-\end{figure}
+\section{三大仿真场景过程展示与分平台动力学模型}
 
-\section{三维仿真场景与分平台动力学模型}
+软件内置三个由代码生成的三维场景，每个场景使用同类载具编组。出发前，各成员在已知静态地图中独立通过膨胀障碍可见图规划路径，再用五次均匀 B 样条生成光滑空间参考曲线 $\gamma_i:[0,L_i]\to\mathcal{F}_i$，以弧长进度 $s_i$ 及其导数 $w_i=\dot{s}_i$ 描述沿线运动。下文按不同场景依次展示从同步起步、分组协商到分批通行的完整过程，三类平台的运动参数与软件控制上限汇总于表~\ref{tab:platforms}。
 
-软件内置三个由代码生成的三维场景，每个场景使用同类载具编组，并支持两种任务模式：\textbf{连续交会}（01 号沿主线依次经过三处交会区，其余成员从支路或外围驶入）与\textbf{单点交汇}（各成员从不同距离同时驶向同一核心区域），如图~\ref{fig:three-scenes} 所示。
+\subsection{场景一：乡村公路（非完整无人车）}
+
+乡村公路采用仅允许前进的非完整车辆模型（不倒车），速度方向与车头一致；纵向加速度与航向角速度分别由速度模长导数和切线转角导数求得，路口进场限速同时考虑了通信半径与制动距离。图~\ref{fig:road-process} 给出了默认 6 辆无人车在连续交会模式下的四个关键阶段：01 号从静止起步后沿主路向东行驶，先后在西侧、中部和东侧路口与 02、06、04 号组建临时组协商放行，任务记忆由 $1/6$ 逐步增至 $6/6$，且每轮协商期间组外车辆均继续自主行驶。
 
 \begin{figure}[H]
   \centering
-  \begin{subfigure}[b]{0.325\textwidth}
-    \includegraphics[width=\textwidth]{images/01-rural-road.jpg}
-    \caption{乡村公路（非完整无人车）}
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/road-p1-start.jpg}
+    \caption{$t=1.2\,\mathrm{s}$：全队静止同步起步，01 号自主行驶（已知任务 1/6）}
   \end{subfigure}\hfill
-  \begin{subfigure}[b]{0.325\textwidth}
-    \includegraphics[width=\textwidth]{images/02-offshore-reef.jpg}
-    \caption{近海礁群（三自由度无人船）}
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/road-p2-west.jpg}
+    \caption{$t=5.0\,\mathrm{s}$：第 1 轮西侧路口 01/02 协同通行，其余 4 车自主行驶}
+  \end{subfigure}\\[4pt]
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/road-p3-mid.jpg}
+    \caption{$t=16.0\,\mathrm{s}$：中部路口第 2 轮完成放行，交互记录显示两轮次序}
   \end{subfigure}\hfill
-  \begin{subfigure}[b]{0.325\textwidth}
-    \includegraphics[width=\textwidth]{images/03-forest-flight.jpg}
-    \caption{丛林穿梭（三维四旋翼）}
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/road-p4-east.jpg}
+    \caption{$t=28.0\,\mathrm{s}$：第 3 轮东侧路口通过 04 号（屏障余量 2.677\,m）}
   \end{subfigure}
-  \caption{三个三维实时仿真场景（默认 6 个智能体、18\,m 通信半径、连续交会模式），白色圆标指向预测冲突位置。}
-  \label{fig:three-scenes}
+  \caption{乡村公路场景运行全过程（6 辆无人车，18\,m 通信半径，连续交会）：左下角同步显示车速、纵/航向控制量与二阶 HOCBF 余量。}
+  \label{fig:road-process}
 \end{figure}
 
-出发前，各成员在已知静态地图中独立通过膨胀障碍可见图规划路径，再用五次均匀 B 样条生成光滑空间参考曲线 $\gamma_i:[0,L_i]\to\mathcal{F}_i$，以弧长进度 $s_i$ 及其导数 $w_i=\dot{s}_i$ 描述沿线运动。三类平台的运动参数与软件控制上限见表~\ref{tab:platforms}，载具近景及左下角实时状态栏见图~\ref{fig:three-vehicles}：
-\begin{itemize}
-  \item \textbf{无人车（乡村公路）：}仅允许前进的非完整车辆模型（不倒车），速度方向与车头一致；纵向加速度与航向角速度分别由速度模长导数和切线转角导数求得，路口进场限速同时考虑了通信半径与制动距离。
-  \item \textbf{无人船（近海礁群）：}包含纵荡、横荡与艏摇三个自由度。仿真内部以不超过 0.025\,s 的子步长积分艏向、被动横荡和世界位置，再反算纵向推力与艏摇力矩。制动时三项速度同步降至零，停稳位置计入实际侧移；再出发时沿用真实位姿并在末段迭代修正到达误差。
-  \item \textbf{四旋翼无人机（丛林穿梭）：}采用三维位置、速度与比推力向量模型（重力加速度 $g=9.81\,\mathrm{m/s^2}$，$Y$ 轴向上）。起停与中途换组使用加速度连续的分段恒加加速度（jerk）曲线，推力向量包含路径曲率对应的法向分量，机身纵轴与比推力方向保持对齐。
-\end{itemize}
+\subsection{场景二：近海礁群（三自由度无人船）}
+
+近海礁群采用包含纵荡、横荡与艏摇的三自由度模型。仿真内部以不超过 0.025\,s 的子步长积分艏向、被动横荡和世界位置，再反算纵向推力与艏摇力矩。制动时三项速度同步降至零，停稳位置计入实际侧移；再出发时沿用真实位姿并在末段迭代修正到达误差。图~\ref{fig:sea-process} 展示了 6 艘无人船从启航、中部航道分批通行到东侧交会的全过程，并给出 20 艘船编组下 4 个临时组并行协商与减速避让的画面。
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/sea-p1-start.jpg}
+    \caption{$t=1.5\,\mathrm{s}$：6 艘船同时启航绕礁，01 号自主航行（尾浪展开）}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/sea-p3-mid.jpg}
+    \caption{$t=15.5\,\mathrm{s}$：第 2 轮中部航道 01/06 分批通行，附纵荡/横荡/艏摇读数}
+  \end{subfigure}\\[4pt]
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/sea-p4-release.jpg}
+    \caption{$t=29.0\,\mathrm{s}$：第 3 轮通过 04 号后加速驶向终点（余量 1.486\,m）}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/sea-p2-multi20.jpg}
+    \caption{20 艘船编组（$t=5.9\,\mathrm{s}$）：4 个临时组并行通行/减速，其余自主航行}
+  \end{subfigure}
+  \caption{近海礁群场景运行过程与大规模并行分组：在 20 艘船编组中，东南、西侧、西南与西北四处航道互不干扰地并行协调。}
+  \label{fig:sea-process}
+\end{figure}
+
+\subsection{场景三：丛林穿梭（三维四旋翼无人机）}
+
+丛林穿梭采用三维位置、速度与比推力向量模型（重力加速度 $g=9.81\,\mathrm{m/s^2}$，$Y$ 轴向上）。起停与中途换组使用加速度连续的分段恒加加速度（jerk）曲线，推力向量包含路径曲率对应的法向分量，机身纵轴与比推力方向保持对齐。图~\ref{fig:forest-process} 展示了 6 架四旋翼无人机在三维林间起飞、西侧林区第 1 轮协商、跟随视角下减速避让与直连通信，以及后段加速通过树干驶向终点的完整过程。
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/forest-p1-start.jpg}
+    \caption{$t=1.5\,\mathrm{s}$：6 架无人机林间不同高度同步起飞（已知任务 1/6）}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/forest-p2-negotiate.jpg}
+    \caption{$t=5.2\,\mathrm{s}$：西侧林区第 1 轮 01/02 分批通行，交互记录更新}
+  \end{subfigure}\\[4pt]
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/forest-p3-follow.jpg}
+    \caption{$t=14.0\,\mathrm{s}$：跟随 01 号视角，减速避让并与 03 号保持直连通信}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.49\textwidth}
+    \includegraphics[width=\textwidth]{images/forest-p4-release.jpg}
+    \caption{$t=26.5\,\mathrm{s}$：完成 3 轮交会，自主穿林驶向终点（余量 4.636\,m）}
+  \end{subfigure}
+  \caption{丛林穿梭场景运行全过程（6 架四旋翼，18\,m 通信半径，连续交会）：跟随视角下近景枝叶自动淡出，机身姿态与比推力轴对齐。}
+  \label{fig:forest-process}
+\end{figure}
 
 \begin{table}[H]
   \centering
@@ -165,24 +202,6 @@
     \bottomrule
   \end{tabularx}
 \end{table}
-
-\begin{figure}[H]
-  \centering
-  \begin{subfigure}[b]{0.325\textwidth}
-    \includegraphics[width=\textwidth]{images/06-ugv-closeup.jpg}
-    \caption{无人车近景（二阶 HOCBF）}
-  \end{subfigure}\hfill
-  \begin{subfigure}[b]{0.325\textwidth}
-    \includegraphics[width=\textwidth]{images/07-usv-closeup.jpg}
-    \caption{无人船近景（三自由度与尾浪）}
-  \end{subfigure}\hfill
-  \begin{subfigure}[b]{0.325\textwidth}
-    \includegraphics[width=\textwidth]{images/08-uav-closeup.jpg}
-    \caption{四旋翼近景（三阶 HOCBF 与推力轴）}
-  \end{subfigure}
-  \caption{三类载具近景与实时读数：左下角显示当前对地速度、直连邻居数、已知任务数、动力学状态及上一步屏障余量。}
-  \label{fig:three-vehicles}
-\end{figure}
 
 \section{核心技术原理与局部分组重规划流程}
 
@@ -328,7 +347,7 @@ $(A,E^\ast)$ 中至少包含两个成员的连通分量构成\textbf{候选临�
 \end{enumerate}
 在全部 306 组任务的配对计时测试中，这两项优化将在线位置查询次数从 53,722,546 次降至 10,732,387 次（减少 \textbf{80.02\%}），给定路径后的整批在线求解中位耗时从 7,785.89\,ms 降至 1,761.38\,ms（减少 \textbf{77.38\%}），而 304,714 个物理快照与 1,095 条组队记录保持逐项一致。
 
-多轮交会中还存在跨组接近与计划交接问题。对任意物理步 $I_k=[t_k,t_{k+1}]$，可将全部无序成员对分为三类：（i）步末未直连对，当 $R\ge r_i+r_j+(V_i+V_j)h$ 时，由 $\|p_i(t)-p_j(t)\|>R-(V_i+V_j)h\ge r_i+r_j$ 可直接排除（占 88.22\%）；（ii）同轮放行计划覆盖对，由组内放行下界保证（占 7.34\%）；（iii）制动中、跨组接近及新旧计划交接对，由步内 HOCBF/DCBF 与几何净距检查逐一核验（占 4.44\%）。三类合起来覆盖全部成员对，从而保证多轮局部计划在同一时钟上安全拼接。图~\ref{fig:v160-mechanisms} 展示了 1.6.0 中四类典型安全交接场景的界面记录。
+多轮交会中还存在跨组接近与计划交接问题。对任意物理步 $I_k=[t_k,t_{k+1}]$，可将全部无序成员对分为三类：（i）步末未直连对，当 $R\ge r_i+r_j+(V_i+V_j)h$ 时，由 $\|p_i(t)-p_j(t)\|>R-(V_i+V_j)h\ge r_i+r_j$ 可直接排除（占 88.22\%）；（ii）同轮放行计划覆盖对，由组内放行下界保证（占 7.34\%）；（iii）制动中、跨组接近及新旧计划交接对，由步内 HOCBF/DCBF 与几何净距检查逐一核验（占 4.44\%）。三类合起来覆盖全部成员对，从而保证多轮局部计划在同一时钟上安全拼接。图~\ref{fig:v160-mechanisms} 展示了四类复杂工况下交互记录面板对安全交接细节的记录。
 
 \begin{figure}[htbp]
   \centering
@@ -348,11 +367,11 @@ $(A,E^\ast)$ 中至少包含两个成员的连通分量构成\textbf{候选临�
     \includegraphics[width=\textwidth]{images/26-stop-check.png}
     \caption{20 架无人机：放行前二次停车能力复核（停车复核筛除 4 组时差）}
   \end{subfigure}
-  \caption{v1.6.0 安全交接机制运行截图：按 \texttt{G} 打开交互记录面板，可查看组队拓扑圆图、转发跳数、重算与确认时刻、屏障最小余量及放行批次。}
+  \caption{复杂工况下的安全交接机制记录：展开交互记录中的「制动计划」或「计划接替」，可核对转发跳数、重算与确认时刻及屏障最小余量。}
   \label{fig:v160-mechanisms}
 \end{figure}
 
-\section{数值验证、大规模编组与软件结构}
+\section{数值验证与软件模块结构}
 
 \subsection{306 组内置配置回归测试与大整数复核}
 
@@ -396,26 +415,6 @@ $(A,E^\ast)$ 中至少包含两个成员的连通分量构成\textbf{候选临�
   \end{tabularx}
 \end{table}
 
-当智能体数量增至 20 时，不同区域会并行出现多个互不干扰的临时组，其余成员仍照常自主行进。图~\ref{fig:20-agents} 展示了三类场景在 20 智能体编组下的实时运行画面。
-
-\begin{figure}[H]
-  \centering
-  \begin{subfigure}[b]{0.325\textwidth}
-    \includegraphics[width=\textwidth]{images/15-20-ugv.jpg}
-    \caption{20 辆无人车 · 乡村公路}
-  \end{subfigure}\hfill
-  \begin{subfigure}[b]{0.325\textwidth}
-    \includegraphics[width=\textwidth]{images/16-20-usv.jpg}
-    \caption{20 艘无人船 · 多组并行协商}
-  \end{subfigure}\hfill
-  \begin{subfigure}[b]{0.325\textwidth}
-    \includegraphics[width=\textwidth]{images/17-20-uav.jpg}
-    \caption{20 架四旋翼 · 丛林穿梭}
-  \end{subfigure}
-  \caption{20 智能体编组仿真：在近海礁群 20 艘船场景第 6 秒附近，可见 3 个临时组（共 8 艘船）同时协商，其余船只自主航行。}
-  \label{fig:20-agents}
-\end{figure}
-
 \subsection{软件模块结构与界面操作}
 
 前端使用 Three.js 与 TypeScript 实现三维渲染和局部分组规划，通过 Tauri 2 封装为 Windows 桌面应用。源码按功能分为仿真规划、三维渲染、交互界面与原生打包四个部分，主要文件如表~\ref{tab:arch} 所示。
@@ -444,7 +443,7 @@ $(A,E^\ast)$ 中至少包含两个成员的连通分量构成\textbf{候选临�
 
 \section{总结与适用范围}
 
-本文围绕《多智能体分组运动规划》（v1.6.0），说明了其背后的理论动机、三类平台的动力学建模、基于稳定通信子图与 HOCBF/DCBF 的分组重规划流程、相对时差等价加速以及 306 组内置任务的验证结果。通过实时三维渲染与完整的交互记录，软件将有限通信下的按需分组、多跳确认、分批放行与中途接替过程直观地呈现出来。
+本文围绕《多智能体分组运动规划》（v1.6.0），按场景完整展示了三类平台的运行过程，并说明了背后的理论动机、动力学建模、基于稳定通信子图与 HOCBF/DCBF 的分组重规划流程、相对时差等价加速以及 306 组内置任务的验证结果。通过实时三维渲染与完整的交互记录，软件将有限通信下的按需分组、多跳确认、分批放行与中途接替过程直观地呈现出来。
 
 需要指出，当前版本仍有明确的适用范围：程序在单进程内按统一时钟仿真局部信息约束下的分组调度与每跳 0.05\,s 的理想转发，并非多节点并行部署的分布式系统；软件没有模拟随机丢包、时钟漂移、传感器遮挡和非合作动态障碍物，也未加入随机风浪或轮胎接地力等扰动反馈；连续时间内的避碰结论依赖于整步运动界成立，有限节点的优先次序搜索亦不能保证对任意新地图都找到全局最优解。后续工作计划在此基础上补充异步通信时延建模、在线控制输入二次规划（CBF-QP）抗扰控制，以及空地海异构编组的联合仿真。
 
