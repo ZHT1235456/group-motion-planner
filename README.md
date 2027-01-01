@@ -1,13 +1,31 @@
 # 多智能体分组运动规划
 
-Windows x64 · 1.7.5 · 免安装。双击发布目录下的 **多智能体分组运动规划-1.7.5.exe** 即可运行。使用说明、理论证明稿、许可和校验值集中在「资料」目录。程序使用系统 WebView2 和 WebGL 2，场景与规划器均在本地运行。
+Windows x64 · 1.8.0 · 免安装。双击发布目录下的 **多智能体分组运动规划-1.8.0.exe** 即可运行。使用说明、理论证明稿、许可和校验值集中在「资料」目录。程序使用系统 WebView2 和 WebGL 2，场景与规划器均在本地运行。
 
-- **仓库主页**：<https://github.com/ZHT1235456/distributed-motion-studio>
-- **软件下载（GitHub Releases）**：<https://github.com/ZHT1235456/distributed-motion-studio/releases>
+- **仓库主页**：<https://github.com/ZHT1235456/group-motion-planner>
+- **软件下载（GitHub Releases）**：<https://github.com/ZHT1235456/group-motion-planner/releases>
 - [使用说明与 1.7.0 演示数据](docs/使用说明.md) · [第三方许可](docs/THIRD-PARTY-NOTICES.txt)
 - 以前版本的资料包括 [1.6.0 技术文档](docs/多智能体分组运动规划.pdf)、[对应的 LaTeX 源码](docs/多智能体分组运动规划.tex) 和 [1.5.0 理论证明稿](docs/局部重规划的控制障碍函数与安全交接.pdf)。
 
 全队同时从静止起步。默认采用连续交会，按 **G** 查看每次触发的位置、成员、屏障核验和放行批次，按 **F** 跟随个体。按 **S** 可切换交会方式、感知/通信半径（14 / 18 / 22 米）或修改智能体数量（三个场景均可逐个选择 4 至 20，默认 6）。
+
+## 1.8.0 桌面规划器
+
+桌面版把 Rust 规划器编译为 WebAssembly，随 EXE 一起发布。独立工作线程负责生成路线、运动预测、制动、逐跳协商、放行搜索和逐步核验。Three.js 与界面留在主线程。网页预览和原有数值脚本继续使用 TypeScript 参考实现。两版共享任务输入，各自求解。
+
+[性能与轨迹对照](docs/1.8.0-规划器对照.md) 分别记录原生求解、桌面线程通信和全屏绘制的结果。
+
+## 1.7.7 仿真设置
+
+按 **S** 打开设置。设置与图层、交互记录和操作说明共用同一套面板样式。场景图上的编号对应主画面左下角的编号，点击图片或按 **1、2、3** 切换场景。浅蓝底和深色下划线标出当前选项。
+
+路线图标出一个或多个交会点，数量预设用一个点代表一个智能体。点 **− / +** 逐个调整数量。切换速率时，仿真沿用当前任务。
+
+点击面板底部的「动力学与运动限制」可查看当前载具的模型、运动参数和安全约束。点返回箭头或按 **Esc** 回到设置。查看详情保留当前配置和运行状态。
+
+| 仿真设置 | 动力学与运动限制 | 显示图层 |
+| :---: | :---: | :---: |
+| ![桌面版仿真设置](docs/images/10-settings-1.7.7.png) | ![无人车的运动参数与安全约束](docs/images/11-limits-1.7.7.png) | ![显示图层与通信连线选项](docs/images/12-layers-1.7.7.png) |
 
 ## 1.7.5 开场动画
 
@@ -29,7 +47,7 @@ Windows x64 · 1.7.5 · 免安装。双击发布目录下的 **多智能体分�
 
 | 在线仿真设置面板 | 无人车近景（二阶 HOCBF） | 无人船近景（三自由度） | 四旋翼近景（三阶 HOCBF） |
 | :---: | :---: | :---: | :---: |
-| ![仿真设置](docs/images/ui-settings-new.jpg) | ![无人车近景](docs/images/road-hero.jpg) | ![无人船近景](docs/images/sea-hero.jpg) | ![四旋翼近景](docs/images/forest-hero.jpg) |
+| ![仿真设置](docs/images/10-settings-full-1.7.7.webp) | ![无人车近景](docs/images/road-hero.jpg) | ![无人船近景](docs/images/sea-hero.jpg) | ![四旋翼近景](docs/images/forest-hero.jpg) |
 
 ### 场景一：乡村公路（非完整无人车 · 6 阶段完整过程）
 
@@ -113,29 +131,38 @@ Windows x64 · 1.7.5 · 免安装。双击发布目录下的 **多智能体分�
 
 本次构建环境使用 Windows x64、Node.js 24、npm 11、Rust MSVC、Visual Studio 2022 C++ Build Tools 和 WebView2。npm 与 Cargo 的具体依赖版本分别记录在 package-lock.json 与 src-tauri/Cargo.lock 中。
 
-在本目录使用 PowerShell。首次构建前执行 npm ci。以下命令按需要单独运行，网页预览和桌面开发使用同一个 1420 端口。
+在本目录使用 PowerShell。首次构建前执行 npm ci。编译桌面规划器需要 Rust 的 wasm32-unknown-unknown 目标。以下命令按需要单独运行，网页预览和桌面开发使用同一个 1420 端口。
 
 ```powershell
 npm ci
 npm run dev
+rustup target add wasm32-unknown-unknown
 npm run desktop
 npm run build
 npm run release
 ```
 
 - npm run dev 启动本地 Vite 预览，地址为 http://127.0.0.1:1420/ 。
-- npm run desktop 由 Tauri 启动开发服务器和桌面窗口。
-- npm run build 执行 TypeScript 检查并生成 dist。
+- npm run desktop 编译 Rust 规划器，由 Tauri 启动开发服务器和桌面窗口。修改 Rust 代码后执行 `npm run build:engine` 并刷新开发窗口。
+- npm run build 执行 TypeScript 检查并生成网页预览。桌面构建使用 `npm run build:desktop`，将编译并校验过的规划器一同写入 dist。
+- `npm run test:planner` 逐步检查两种 Rust 编译结果与 TypeScript 的一致性。`npm run test:engine-integer` 直接对桌面规划器输出执行独立整数区间复核。
+- `npm run benchmark:planner` 交替测量 Node.js 与 Rust 原生求解时间。桌面版测量命令见上方对照记录。
+- 静态障碍物及航路点调整后运行 `node scripts/planner-maps.mjs` 更新 Rust 输入。构建前会检查输入是否同步。
 - `npm run release` 编译 Windows x64 程序并同步到上一级「发布」目录。Tauri 已关闭安装包构建，默认只发布一个可执行文件及「资料」目录。
 - `npm run distribute` 单独校验并复制上次编译的程序和资料。校验值在「资料/SHA256SUMS.txt」，路径相对于「发布」目录。
 - 在 PowerShell 7 中执行 `.\scripts\source-zip.ps1` 可另存开发用源码归档。输出在 `.qa/archives`，与成品分开。
 - npm run icons 从项目图标源文件 public/mark.svg 重新生成 Windows 图标。
-- npm run notices 从已下载的 npm 与 Cargo 依赖整理第三方版本、来源和许可文本。依赖版本变更后需在打包前更新。
+- `npm run release` 和 `npm run distribute` 都会刷新第三方许可和版本号。可用 `npm run notices` 单独从本地的 npm 与 Cargo 依赖生成许可清单。
 
 ## 源码索引
 
 | 文件 | 内容 |
 | --- | --- |
+| src-tauri/planner/src/live.rs、meeting.rs、risk.rs | Rust 实时仿真、状态交接、风险预测与局部组队 |
+| src-tauri/planner/src/routes.rs、curve.rs、profile.rs、motion.rs、marine.rs | 路线、样条、运动剖面及三类载具动力学 |
+| src-tauri/planner/src/radio.rs、stops.rs、timing.rs、schedule.rs、barrier.rs | 通信、共同制动、放行搜索和屏障复核 |
+| src-tauri/planner/src/wasm.rs、wire.rs | 桌面规划器入口、逐步状态与增量事件编码 |
+| src/simulation/native.ts、transport.ts、planner.worker.ts、engine.ts、wire.ts | 线程调度、会话隔离、解码及显示时刻同步 |
 | src/simulation/scenes.ts | 场景任务、车辆车道、障碍物坐标、速度及通信参数 |
 | src/simulation/encounters.ts | 航路点、林间航线、连续交会的道路和障碍物几何 |
 | src/simulation/routes.ts | 弧长参数化，膨胀障碍的可见图搜索，带间隙检查的平滑与飞行高度 |
@@ -163,7 +190,7 @@ npm run release
 
 ## 仿真语义
 
-单一进程统一推进仿真时钟，保留相邻两帧、当前控制、已核验的备用制动、已发生的协商事件及短段尾迹。成员按距离直接感知邻居。连续保持连接的边每 0.05 秒可转发上一拍收到的消息。任务编号保留在记忆中。运动计划一旦更换，旧计划的传播标记失效，重新收到对应计划后才可用于远端冲突预测。桌面端统一计算通信分量和候选控制，并模拟局部通信与执行时序。没有独立进程间的真实传输、抖动、丢包、遮挡和非合作动态障碍物。
+一个规划器统一推进仿真时钟，保留当前控制、已核验的备用制动和协商事件。主线程以相邻两帧插值绘制，并保留短段尾迹。桌面版按需向工作线程请求少量连续物理步，单次最多 8 步，每一步都单独判断和核验。只有进入相应时刻才显示事件，暂停期间不再发新请求。成员按距离直接感知邻居。连续保持连接的边每 0.05 秒可转发上一拍收到的消息。任务编号保留在记忆中。运动计划一旦更换，旧计划的传播标记失效，重新收到对应计划后才可用于远端冲突预测。桌面端统一计算通信分量和候选控制，并模拟局部通信与执行时序。仿真未建模真实无线传输、抖动、丢包、遮挡和非合作动态障碍物。
 
 每个初始计划都从仿真时刻零开始加速。「连续交会」让 01 号依次经过三个交会区，其他成员从支路、外围道路、航道和林间通道接近。「单点交汇」使用不同长度的进场路线。场景只给静态几何与各自的任务，不预排组队时间、成员或顺序。已到达者仍占据空间，可转发任务编号，不加入新协商。记录保留组队时的水平位置和直连关系，按预测冲突点划分区域。
 
