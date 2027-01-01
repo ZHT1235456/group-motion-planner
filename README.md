@@ -25,35 +25,41 @@ Windows x64 · 1.7.5 · 免安装。双击发布目录下的 **多智能体分�
 
 ![1.7.5 桌面版启用减少动画时的实录，三角形拼成标志后飞离](docs/images/00-opening-1.7.5.webp)
 
-### 场景一：乡村公路（非完整无人车 · 连续交会全过程）
+### 仿真设置与三类载具近景
 
-| t = 1.2 s 同步起步（已知任务 1/6） | t = 5.0 s 西侧路口 01/02 协同通行 |
-| :---: | :---: |
-| ![乡村公路起步](docs/images/road-p1-start.jpg) | ![乡村公路西侧路口](docs/images/road-p2-west.jpg) |
+| 在线仿真设置面板 | 无人车近景（二阶 HOCBF） | 无人船近景（三自由度） | 四旋翼近景（三阶 HOCBF） |
+| :---: | :---: | :---: | :---: |
+| ![仿真设置](docs/images/ui-settings-new.jpg) | ![无人车近景](docs/images/road-hero.jpg) | ![无人船近景](docs/images/sea-hero.jpg) | ![四旋翼近景](docs/images/forest-hero.jpg) |
 
-| t = 16.0 s 中部路口放行与交互记录 | t = 28.0 s 东侧路口第 3 轮通过（余量 2.677 m） |
-| :---: | :---: |
-| ![乡村公路中部路口](docs/images/road-p3-mid.jpg) | ![乡村公路东侧路口](docs/images/road-p4-east.jpg) |
+### 场景一：乡村公路（非完整无人车 · 6 阶段完整过程）
 
-### 场景二：近海礁群（三自由度无人船 · 航道交会与多组并行）
+| t = 1.2 s 同步起步 | t = 3.6 s 西侧路口 01/02 减速避让 | t = 5.0 s 第 1 轮协同通行 |
+| :---: | :---: | :---: |
+| ![乡村公路起步](docs/images/road-p1-start.jpg) | ![乡村公路西侧减速](docs/images/road-p1b-brake.jpg) | ![乡村公路西侧通行](docs/images/road-p2-west.jpg) |
 
-| t = 1.5 s 全队绕礁启航 | t = 15.5 s 中部航道分批通行与三自由度读数 |
-| :---: | :---: |
-| ![近海礁群启航](docs/images/sea-p1-start.jpg) | ![近海礁群中部航道](docs/images/sea-p3-mid.jpg) |
+| t = 16.0 s 中部路口与交互记录 | t = 28.0 s 东侧路口第 3 轮通过 | 20 车单点交汇（t = 8.6 s） |
+| :---: | :---: | :---: |
+| ![乡村公路中部路口](docs/images/road-p3-mid.jpg) | ![乡村公路东侧路口](docs/images/road-p4-east.jpg) | ![乡村公路20车单点交汇](docs/images/road-p5-single20.jpg) |
 
-| t = 29.0 s 第 3 轮通过驶向终点 | 20 艘船编组（t = 5.9 s）：4 个临时组并行协调 |
-| :---: | :---: |
-| ![近海礁群后段放行](docs/images/sea-p4-release.jpg) | ![近海礁群20船并行](docs/images/sea-p2-multi20.jpg) |
+### 场景二：近海礁群（三自由度无人船 · 6 阶段完整过程）
 
-### 场景三：丛林穿梭（三维四旋翼 · 林间避让与三阶 HOCBF）
+| t = 1.5 s 全队绕礁启航 | t = 4.2 s 西侧航道 01/02 减速 | t = 15.5 s 中部航道与交互记录 |
+| :---: | :---: | :---: |
+| ![近海礁群启航](docs/images/sea-p1-start.jpg) | ![近海礁群西侧减速](docs/images/sea-p1b-brake.jpg) | ![近海礁群中部航道](docs/images/sea-p3-mid.jpg) |
 
-| t = 1.5 s 不同高度林间起飞 | t = 5.2 s 西侧林区第 1 轮分批通行 |
-| :---: | :---: |
-| ![丛林穿梭起飞](docs/images/forest-p1-start.jpg) | ![丛林穿梭第1轮协商](docs/images/forest-p2-negotiate.jpg) |
+| t = 20.0 s 跟随 01 号绕礁航行 | t = 29.0 s 第 3 轮通过驶向终点 | 20 艘船 4 组并行（t = 5.9 s） |
+| :---: | :---: | :---: |
+| ![近海礁群跟随视角](docs/images/sea-p3b-follow.jpg) | ![近海礁群后段放行](docs/images/sea-p4-release.jpg) | ![近海礁群20船并行](docs/images/sea-p2-multi20.jpg) |
 
-| t = 14.0 s 跟随 01 号视角：减速避让与直连通信 | t = 26.5 s 完成 3 轮交会自主穿林 |
-| :---: | :---: |
-| ![丛林穿梭跟随视角](docs/images/forest-p3-follow.jpg) | ![丛林穿梭后段放行](docs/images/forest-p4-release.jpg) |
+### 场景三：丛林穿梭（三维四旋翼 · 6 阶段完整过程）
+
+| t = 1.5 s 不同高度林间起飞 | t = 3.5 s 西侧林区 01/02 减速 | t = 5.2 s 第 1 轮放行与记录 |
+| :---: | :---: | :---: |
+| ![丛林穿梭起飞](docs/images/forest-p1-start.jpg) | ![丛林穿梭西侧减速](docs/images/forest-p1b-brake.jpg) | ![丛林穿梭第1轮协商](docs/images/forest-p2-negotiate.jpg) |
+
+| t = 14.0 s 跟随 01 号减速避让 | t = 26.5 s 完成 3 轮自主穿林 | 20 机单点交汇（t = 8.5 s） |
+| :---: | :---: | :---: |
+| ![丛林穿梭跟随视角](docs/images/forest-p3-follow.jpg) | ![丛林穿梭后段放行](docs/images/forest-p4-release.jpg) | ![丛林穿梭20机单点交汇](docs/images/forest-p5-single20.jpg) |
 
 ### 复杂工况下的安全交接机制记录（1.6.0 存档）
 
